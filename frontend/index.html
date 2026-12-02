@@ -8,28 +8,28 @@
   <link rel="stylesheet" href="/css/workspace.css">
   <link rel="stylesheet" href="/css/public-connected.css">
 </head>
-<body class="public-view">
+<body class="public-view repository-home">
   <a class="skip-link" href="#main">Skip to main content</a>
   <header class="public-header">
     <a class="public-brand" href="/"><img src="/assets/images/Logo%20-%20Primary.png" width="595" height="145" alt="Davao del Sur Blood Repository"></a>
-    <a class="button secondary" href="/workspace">Staff sign-in</a>
+    <a class="button secondary" href="/workspace">Staff sign-in <span aria-hidden="true">↗</span></a>
   </header>
-  <main class="public-connected" id="main">
-    <section class="home-intro" aria-labelledby="home-title">
-      <div class="home-lead">
-        <p class="eyebrow">Davao del Sur</p>
-        <h1 id="home-title">Blood availability</h1>
-        <p>Check the latest blood stock counts published by the repository. Each publication lists the blood type, component, and location.</p>
-        <a class="button primary" href="/availability">Check availability</a>
-        <small>Contact the facility to confirm stock before travelling.</small>
+  <main id="main" class="landing">
+    <section class="landing-hero" aria-labelledby="home-title">
+      <div class="landing-copy">
+        <p class="landing-kicker">Public blood repository</p>
+        <h1 id="home-title">Blood availability<br><em>in Davao del Sur.</em></h1>
+        <p class="landing-summary">Find published blood stock counts by blood type, component, and facility.</p>
+        <a class="button primary" href="/availability">Check availability <span aria-hidden="true">→</span></a>
       </div>
-      <aside class="home-staff" aria-labelledby="staff-title">
-        <h2 id="staff-title">Staff workspace</h2>
-        <p>Access assigned donor records, inventory, and reports with your staff account.</p>
-        <a class="button secondary" href="/workspace">Sign in to workspace</a>
-        <a class="text-link" href="/recovery">Password assistance</a>
-      </aside>
+      <img class="landing-art" src="/assets/images/repository-drop.png" width="960" height="640" alt="" fetchpriority="high">
+    </section>
+    <section class="visit-guide" aria-labelledby="visit-title">
+      <h2 id="visit-title">Before you visit</h2>
+      <div><h3>Check the publication time</h3><p>Each update shows when the repository published its stock counts.</p></div>
+      <div><h3>Confirm with the facility</h3><p>Stock can change. Contact the facility before travelling to confirm availability.</p></div>
     </section>
   </main>
+  <footer class="landing-footer"><span>Davao del Sur Blood Repository</span><a href="/recovery">Staff password assistance</a></footer>
 </body>
 </html>

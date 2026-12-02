@@ -30,13 +30,34 @@ main.public-connected > h1 + p, .public-connected .padded > * + * { margin-top: 
 .publication-status + .availability-grid { margin-top: 1.5rem; }
 footer.public-connected { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 1rem; color: var(--muted); }
 
-.home-intro { display:grid; border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; background:white; }
-.home-lead, .home-staff { padding:clamp(1.5rem,5vw,4rem); display:grid; align-content:center; justify-items:start; gap:1.25rem; }
-.home-lead p:not(.eyebrow), .home-staff p { max-width:48ch; line-height:1.7; }
-.home-lead small { color:var(--muted); }
-.home-staff { background:var(--navy); color:white; }
-.home-staff .button { background:white; color:var(--navy); }
-.home-staff .text-link { color:white; text-decoration:underline; padding-block:.5rem; }
 .public-connected:has(.recovery-form), main.public-connected:has(> h1) { align-self:center; flex:0 1 auto; width:min(calc(100% - 2rem), 42rem); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--border); background:white; border-radius:var(--radius-lg); }
 .public-connected > .recovery-form, .public-connected > .notice, .public-connected > p:last-child { margin-top:1.25rem; }
-@media(min-width:760px){ .home-intro { grid-template-columns: 3fr 2fr; } }
+
+/* Public landing page */
+.repository-home { background: #faf8f4; }
+.repository-home .public-header, .landing-footer { padding-inline: max(5%, calc((100% - 1250px) / 2)); }
+.repository-home .public-header { background: #faf8f4; flex-wrap: nowrap; padding-block: .8rem; }
+.repository-home .public-brand { width: min(46vw, 210px); mix-blend-mode: multiply; }
+.repository-home .public-header .button { border-radius: 2rem; }
+main.landing { flex: 1; width: min(90%, 1250px); min-height: 0; margin: 0 auto; padding: 0; }
+.landing-hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(2rem, 4vw, 5rem); padding-block: clamp(2.5rem, 5.5vw, 6rem); }
+.landing-copy { min-width: 0; }
+.landing-kicker { display: flex; align-items: center; gap: .75rem; color: var(--red); text-transform: uppercase; font-size: .75rem; font-weight: 700; letter-spacing: .14em; }
+.landing-kicker::before { content: ''; width: 2rem; height: 2px; background: currentColor; }
+.landing-copy h1 { margin-block: 1.3rem; font-size: clamp(2.8rem, 4.7vw, 4.7rem); letter-spacing: -.055em; line-height: 1.04; }
+.landing-copy h1 em { font-family: Georgia, serif; font-weight: 400; color: var(--red); }
+.landing-summary { max-width: 36ch; color: #475761; font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.55; }
+.landing-copy .primary { margin-top: 1.7rem; padding: .8rem 1.35rem; border-radius: 2rem; gap: 1.25rem; }
+.landing-art { display: block; width: 100%; height: auto; aspect-ratio: 1.26; object-fit: cover; border-radius: min(19%, 7rem) .5rem .5rem .5rem; }
+.visit-guide { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: clamp(1.25rem, 4vw, 4rem); border-top: 1px solid #cdc9c1; padding-block: clamp(1.8rem, 3.5vw, 3.5rem); }
+.visit-guide h2 { font-family: Georgia, serif; font-weight: 400; font-size: 2rem; }
+.visit-guide h3 { font-size: 1.05rem; }
+.visit-guide p { margin-top: .45rem; max-width: 38ch; color: #475761; }
+.landing-footer { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding-block: 1rem; color: white; background: var(--navy); font-size: .9rem; }
+.landing-footer a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; }
+@media (max-width: 740px) {
+  .landing-hero, .visit-guide { grid-template-columns: 1fr; }
+  .landing-hero { gap: 2rem; }
+  .landing-art { aspect-ratio: 1.65; }
+  .landing-copy h1 { font-size: clamp(2.55rem, 9vw, 4rem); }
+}
