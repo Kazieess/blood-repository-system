@@ -67,6 +67,7 @@ test('public counts still expire while a refresh response is pending', async () 
   };
   const waitFor = async predicate => { for (let i = 0; i < 100; i++) { if (predicate()) return; await new Promise(done => setTimeout(done, 5)); } assert.ok(predicate()); };
   try {
+    browser.document.querySelector('#main').innerHTML = '<div id="publication"></div>';
     await import('../src/availability.js');
     await waitFor(() => browser.document.querySelector('.availability-grid'));
     browser.dispatchEvent(new browser.Event('pageshow'));

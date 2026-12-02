@@ -1,10 +1,10 @@
-import { escapeHtml as e } from './ui.js';
+import { escapeHtml as e, icon } from './ui.js';
 import { timestamp } from './workspace-ui.js';
 
 function stockCard(row) {
-  return `<li><h2>${e(row.blood_type)}</h2><dl>
+  return `<li><header><span>Blood type</span><h3>${e(row.blood_type)}</h3></header><dl>
     <div><dt>Component</dt><dd>${e(row.component)}</dd></div>
-    <div><dt>Location</dt><dd>${e(row.location)}</dd></div>
+    <div><dt>Facility</dt><dd>${e(row.location)}</dd></div>
     <div><dt>Published units</dt><dd>${e(row.units)}</dd></div>
   </dl></li>`;
 }
@@ -13,16 +13,20 @@ export function availabilityView(result) {
   const current = result.state === 'available' && Date.parse(result.valid_until) > Date.now();
   const stale = result.state === 'stale' || (result.state === 'available' && !current);
   const error = result.state === 'error';
-  const title = error ? 'Unable to check availability' : stale ? 'Availability needs an update'
-    : !current ? 'Availability is not published' : result.data.length ? 'Published stock' : 'No units in this publication';
-  const details = error ? 'Check your connection and try again.'
-    : current ? 'Contact the repository to confirm availability before travelling. Published counts do not reserve a unit.'
-    : 'Contact the repository for current stock information, or check again later.';
+  const title = error ? 'Unable to load the update' : stale ? 'This publication needs an update'
+    : !current ? 'Stock counts are not published yet' : result.data.length ? 'Published stock' : 'No units in this publication';
+  const details = error ? 'Check your connection, then try again to load the latest stock counts.'
+    : stale ? 'The previous update has expired. Contact the repository for current stock information.'
+    : current ? 'Counts reflect the time of publication. A listed unit cannot be reserved here.'
+    : 'The repository has no public stock update to show. Contact the facility directly if you need a count today.';
   const published = result.published_at && (current || stale)
-    ? `<p class="publication-time">Last published ${e(timestamp(result.published_at))}</p>` : '';
-  return `<header class="availability-intro"><p class="eyebrow">DAVAO DEL SUR</p><h1>Blood availability</h1></header>
-    <section class="publication-status" aria-labelledby="publication-heading">
-      <div><h2 id="publication-heading">${title}</h2><p>${details}</p>${published}</div>
-      <button class="button secondary" id="refresh-availability">${error ? 'Try again' : 'Refresh availability'}</button>
+    ? `<p class="stock-time">${icon('clock')} Last published ${e(timestamp(result.published_at))}</p>` : '';
+  return `<section class="stock-panel${current ? ' stock-panel-current' : ''}" aria-labelledby="publication-heading">
+      <div class="stock-message">
+        <span class="stock-symbol">${icon(error ? 'info' : current ? 'drop' : 'clock')}</span>
+        <h2 id="publication-heading">${title}</h2><p>${details}</p>${published}
+        <button class="button secondary" id="refresh-availability">${error ? 'Try again' : 'Refresh availability'}</button>
+      </div>
+      ${current ? '' : '<img class="stock-art" src="/assets/images/repository-drop.png" width="960" height="640" alt="">'}
     </section>${current && result.data.length ? '<ul class="availability-grid" aria-label="Published stock counts">' + result.data.map(stockCard).join('') + '</ul>' : ''}`;
 }

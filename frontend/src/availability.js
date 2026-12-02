@@ -1,6 +1,6 @@
 import { request } from './api.js';
 import { availabilityView } from './public-views.js';
-const main = document.querySelector('#main');
+const main = document.querySelector('#publication');
 let controller; let timer; let expiryTimer;
 function display(result) {
   const restoreFocus = document.activeElement?.id === 'refresh-availability';

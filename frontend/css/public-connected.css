@@ -1,18 +1,9 @@
 .public-connected { width: min(100% - 32px, 1000px); margin: 32px auto; overflow-wrap: anywhere; }
 .public-connected h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
-.public-connected .availability-intro { max-width: 65ch; margin-bottom: 24px; }
-.availability-grid { padding: 0; list-style: none; display: grid; gap: 16px; }
-.availability-grid li { background: var(--white, #fff); border: 1px solid #b8c2c9; border-top: 4px solid var(--red, #ad2835); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px #1329380d; }
-.availability-grid h2 { font-size: 28px; margin: 0 0 12px; }
-.availability-grid dl { margin: 0; display: grid; gap: 8px; }
-.availability-grid dt { font-size: 14px; color: #475967; }
-.availability-grid dd { margin: 0; font-weight: 600; }
 .public-connected .recovery-form { max-width: 560px; display: grid; gap: 18px; }
 .public-connected .recovery-form .field { display: grid; gap: 6px; }
 .public-connected input { min-width: 0; width: 100%; min-height: 44px; }
 .public-connected button, .public-connected a.button { min-height: 44px; }
-@media (min-width: 640px) { .availability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .availability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Shared by the public home, availability, and account recovery pages. */
 .public-view { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
@@ -21,13 +12,6 @@
 .public-brand img { display: block; width: 100%; height: auto; }
 main.public-connected { flex: 1; min-height: 0; padding: 0; margin-block: clamp(2rem, 5vw, 4rem); }
 main.public-connected > h1 + p, .public-connected .padded > * + * { margin-top: 1rem; }
-.public-connected .availability-intro { margin-bottom: 1.5rem; }
-.availability-intro h1 { margin-top: .4rem; }
-.publication-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem; border: 1px solid var(--border); border-left: 4px solid var(--red); background: white; border-radius: var(--radius-md); padding: clamp(1.25rem, 3vw, 2rem); }
-.publication-status h2 { font-size: 1.35rem; line-height: 1.3; }
-.publication-status p { margin-top: .5rem; max-width: 60ch; color: var(--muted); }
-.publication-time { font-size: .95rem; }
-.publication-status + .availability-grid { margin-top: 1.5rem; }
 footer.public-connected { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 1rem; color: var(--muted); }
 
 .public-connected:has(.recovery-form), main.public-connected:has(> h1) { align-self:center; flex:0 1 auto; width:min(calc(100% - 2rem), 42rem); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--border); background:white; border-radius:var(--radius-lg); }
@@ -60,4 +44,35 @@ main.landing { flex: 1; width: min(90%, 1250px); min-height: 0; margin: 0 auto; 
   .landing-hero { gap: 2rem; }
   .landing-art { aspect-ratio: 1.65; }
   .landing-copy h1 { font-size: clamp(2.55rem, 9vw, 4rem); }
+}
+
+/* Availability publication and inventory */
+main.stock-board { padding-block: clamp(2rem, 4.5vw, 4.5rem); overflow-wrap: anywhere; }
+.stock-intro { display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-bottom: 1.6rem; margin-bottom: 2rem; border-bottom: 1px solid #cdc9c1; }
+.stock-intro h1 { margin: .7rem 0 0; }
+.stock-intro > p { max-width: 35ch; color: #475761; }
+.stock-panel { display: grid; grid-template-columns: 1.35fr 1fr; overflow: hidden; background: var(--navy); color: white; border-radius: 1rem; }
+.stock-message { padding: clamp(1.5rem, 4vw, 3.5rem); align-self: center; }
+.stock-symbol { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-bottom: 1rem; border-radius: 50%; background: #284454; color: #f9d5c3; }
+.stock-message h2 { color: inherit; font: 400 clamp(1.8rem, 3.3vw, 3rem)/1.1 Georgia, serif; letter-spacing: -.035em; max-width: 20ch; }
+.stock-message p { max-width: 49ch; margin-top: .8rem; color: #dfebef; }
+.stock-time { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.stock-message .button { margin-top: 1.3rem; border-radius: 2rem; }
+.stock-art { display: block; width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+.stock-panel-current { display: block; color: var(--navy); background: white; border: 1px solid var(--border); }
+.stock-panel-current .stock-message { padding: 1.5rem; }
+.stock-panel-current .stock-symbol { display: none; }
+.stock-panel-current p { color: var(--muted); }
+.availability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.availability-grid li { border: 1px solid var(--border); border-radius: .75rem; padding: 1.25rem; background: white; }
+.availability-grid header { display: flex; justify-content: space-between; align-items: center; padding-bottom: .7rem; border-bottom: 1px solid var(--border); }
+.availability-grid h3 { font-size: 2rem; color: var(--red); }
+.availability-grid dl { margin-bottom: 0; }
+.availability-grid dl div { display: flex; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
+.availability-grid dt { color: var(--muted); }
+.availability-grid dd { margin: 0; text-align: right; font-weight: 600; }
+@media (max-width: 740px) {
+  .stock-intro { display: grid; gap: .8rem; margin-bottom: 1rem; }
+  .stock-panel { grid-template-columns: 1fr; }
+  .stock-art { height: clamp(7.5rem, 35vw, 13rem); object-position: center 60%; }
 }
