@@ -39,3 +39,16 @@ test('UTC timestamps cross midnight correctly in Philippine time and invalid dat
   assert.match(timestamp('2026-11-06T18:30:00Z'), /Nov 7, 2026, 2:30 AM PHT/);
   assert.equal(timestamp(undefined), 'Not recorded');
 });
+
+test('overview shortcuts follow the signed-in account permissions', () => {
+  const render = permissions => overview({ role: 'QA staff', permissions }, null, null);
+  const reports = render(['reports.read']);
+  assert.match(reports, /href="#\/reports"/);
+  assert.match(reports, /href="#\/forecasts"/);
+  assert.ok(!reports.includes('href="#/staff"'));
+  const inventory = render(['inventory.read']);
+  assert.match(inventory, /href="#\/inventory"/);
+  assert.match(inventory, /href="#\/alerts"/);
+  assert.ok(!inventory.includes('href="#/forecasts"'));
+  assert.ok(!inventory.includes('no operational module'));
+});
