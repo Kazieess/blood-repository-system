@@ -25,7 +25,11 @@ test('authenticated workspace renders its initial page without a CSRF round trip
   try {
     await import('../src/workspace.js');
     assert.equal(calls.length, 2);
-    assert.match(browser.document.querySelector('main').textContent, /Good records start here/);
+    const picker = browser.document.querySelector('#workspace-section');
+    assert.equal(picker.value, 'overview');
+    assert.ok(picker.querySelector('option[value="donors"]'));
+    assert.equal(picker.querySelector('option[value="staff"]'), null);
+    assert.match(browser.document.querySelector('main').textContent, /Workspace overview/);
     assert.equal(browser.document.querySelector('main').hasAttribute('aria-busy'), false);
   } finally { browser.dispatchEvent(new browser.Event('pagehide')); await browser.close(); }
 });

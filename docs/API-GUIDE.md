@@ -1,0 +1,72 @@
+# Blood Repository API Integration Guide
+
+Run `.\start.cmd` from the project root and use `http://127.0.0.1:8000` consistently. Laravel serves the pages and API from the same origin. Staff endpoints require a valid session, an active account, and permission for the requested operation or record.
+
+## Connect a page to the API
+
+Use the existing [browser API client](../frontend/src/api.js). It sends session cookies and JSON headers, prepares the CSRF cookie for writes, and surfaces validation and request references. Use `api.login(email, password)` with values from the sign-in form. Never hard-code credentials. For requests from another client, use one cookie jar, first GET `/sanctum/csrf-cookie`, then URL-decode the `XSRF-TOKEN` cookie and send it as `X-XSRF-TOKEN` on writes. Retain cookie updates after login and send `Accept: application/json`. This contract is for the same-origin session workflow. Partner integrations need a separate approved authentication contract.
+
+```js
+import { api, request } from '/src/api.js';
+
+await api.login(email, password);
+const { data: account } = await api.me();
+const result = account.permissions.includes('reports.read')
+  ? await request('/api/v1/forecasts/releases')
+  : null;
+```
+
+Use a provisioned account with fictional records during development. Start with `GET /api/v1/health` and `GET /api/v1/public/availability`, then exercise sign-in and `GET /api/v1/me`. Public availability may return empty counts when a snapshot is unavailable or stale.
+
+## Route map
+
+Paths below are relative to `/api/v1`. See [registered routes](../backend/routes/web.php), [controller validation](../backend/app/Http/Controllers/Api), and the [operations permission matrix](backend/OPERATIONS.md) for each action's requirements. Obtain the exact method and path list from inside `backend` with `php artisan route:list --path=api/v1 --except-vendor`.
+
+| Area | Available routes |
+| --- | --- |
+| Public | GET `/health`, `/public/availability`, `/auth/recovery` |
+| Account access | POST `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/forgot-password`, `/auth/reset-password`. GET `/me` |
+| Staff | GET/POST `/staff`, PATCH `/staff/{staff}` |
+| Donors | GET/POST `/donors`, GET/PATCH `/donors/{donor}` |
+| Assignments | GET `/assignments`, GET/PUT `/assignments/{donor}` |
+| Donations and links | GET/POST `/donors/{donor}/donations`, PATCH `/donors/{donor}/donations/{donation}`, GET `/donors/{donor}/units`, POST `/inventory/{unit}/source` |
+| Inventory | GET/POST `/inventory`, GET `/inventory/{unit}`, POST `/inventory/{unit}/transitions` |
+| Alerts | GET/POST `/stock-rules`, GET `/stock-alerts`, POST `/stock-alerts/reconcile`, POST `/stock-alerts/{alert}/acknowledge` |
+| Clinical | GET/POST `/clinical-catalog`. Private entry routes under `/donors/{donor}/clinical/{category}` cover list, create, correction, review and history. |
+| Reports | GET `/reports/{kind}`, POST `/reports/{kind}/export`. Supported kinds are `inventory`, `expiry`, and `donations` with their respective permissions. |
+| Forecast | GET `/forecasts/releases` |
+| Publications | GET/POST `/publications`, POST `/publications/{snapshot}/withdraw` |
+| Recovery and audit | GET/POST `/backups`, POST `/backups/{backup}/restore-copy`, GET `/audit-logs` |
+
+List routes commonly return `data` plus `meta` for pagination. Use endpoint-specific filters. For example, `GET /api/v1/donors?q=QA&blood_type=O%2B&per_page=10` searches only accessible records. Protected endpoints allow up to 120 requests per minute per authenticated staff account. The public availability and health limits are 60 and 30 requests per minute respectively. Login and recovery writes have separate throttles.
+
+## Writes and errors
+
+Create routes for donors, donations, units, clinical entries, staff, publications, and backups use an `Idempotency-Key`. Generate a UUID once for the intended submission. When delivery is uncertain, retry the identical body with the original key only where supported. Generate a new key for a different submission. Correction routes with a `version` field require the latest saved record version and the reason when applicable. A stale version requires reviewing the newer record before resubmitting.
+
+| HTTP result | Client response |
+| --- | --- |
+| 200 / 201 / 204 | Read the endpoint response. A 204 has no body. |
+| 401 / 419 | Recover the session and CSRF state. Ask the user to sign in again when required. |
+| 403 / 404 | Show access denied or unavailable. Record scope can intentionally return 404. |
+| 409 / 422 | Reload stale versions or show field errors. Preserve pending input. |
+| 429 / 503 | Respect rate limits or show temporary unavailability. Check the record before retrying uncertain writes. |
+
+Display the safe message and `X-Request-ID` when available. Avoid logging credentials, clinical fields, and request bodies.
+
+## Forecast contract
+
+`GET /api/v1/forecasts/releases` requires `reports.read`. It takes no input and returns a saved aggregate result. An authenticated and authorized account with no verified coverage receives HTTP 200:
+
+```json
+{
+  "data": {
+    "status": "insufficient_data",
+    "message": "Configure 84 to 365 verified complete days for one stock scope, with recorded releases on at least seven days."
+  }
+}
+```
+
+`stale` and `unavailable` also return a status and message without predictions. A `ready` result includes `scope` (blood type, component, location), `generated_at`, `cutoff_date`, coverage start, model name/version, evaluation dates, both MAEs, selected method, 28 observed daily counts in `history`, and seven `forecast` values. Each daily row includes `date` and `units`. The [forecast guide](ML-GUIDE.md) explains verified data preparation and the offline training command.
+
+The repository uses its own application API. Training and forecasts need no external service or API key. Password reset delivery and any SMS provider configuration remain separate from this integration.

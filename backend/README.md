@@ -18,7 +18,7 @@ If PowerShell blocks scripts under your current execution policy, run the same a
 
 Setup creates a local .env only if missing, generates an application key only if blank, and runs migrations plus role seeds. It does not replace an existing database. The user command asks for a name, email, role and a hidden password; passwords are never command arguments or printed output. Choose Red Cross Administrator to work with donors, or System Administrator for staff accounts, restricted audit and local backup/recovery administration. No default user or shared password is seeded.
 
-Open http://127.0.0.1:8000/workspace to sign in. Approved aggregate snapshots are at http://127.0.0.1:8000/availability and password assistance is at http://127.0.0.1:8000/recovery. The public frontend prototype is at http://127.0.0.1:8000/. The original independent static demo can still run on port 8080 or VS Code Live Server.
+Open http://127.0.0.1:8000/workspace to sign in. Approved aggregate snapshots are at http://127.0.0.1:8000/availability and password assistance is at http://127.0.0.1:8000/recovery. The public home is at http://127.0.0.1:8000/. The fictional demo has been retired; use the Laravel server for authentication and APIs.
 
 The connected entry uses frontend/connected.html and src/connected.js. It requests real API data and does not import the fictional frontend model. Static Live Server cannot provide this backend; use port 8000 for actual sign-in and persisted records.
 

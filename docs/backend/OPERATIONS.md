@@ -83,7 +83,7 @@ Red Cross Administrators and Report Viewers receive reports.read for inventory/e
 
 Red Cross Administrators receive availability.publish. GET/POST /publications lists/prepares publications; POST /publications/{snapshot}/withdraw withdraws without resurrecting an older publication. Publishing requires explicit disclosure confirmation, selected storage location, approved public location label, validity of 1 to 1,440 minutes and a reason. The snapshot contains only blood type, component label, public location label and aggregate count. First included expiry caps validity; subsequent inventory writes invalidate it. No snapshot is automatically published or sent externally. Only the newest publication is served. Retry keys require unchanged inputs.
 
-The new /availability page reads GET /api/v1/public/availability without login. State is available/stale/unavailable; stale and unavailable return empty counts. Visitors see publication timestamps and a non-reservation notice. The page refreshes while visible and removes counts at expiry. Publication is an as-of snapshot, not live reservation/medical approval. The original / fictional demonstration remains independent.
+The new /availability page reads GET /api/v1/public/availability without login. State is available/stale/unavailable; stale and unavailable return empty counts. Visitors see publication timestamps and a non-reservation notice. The page refreshes while visible and removes counts at expiry. Publication is an as-of snapshot, not live reservation/medical approval. The / route is the public landing page. The fictional demonstration was retired on 2 December 2026.
 
 ### Account administration and recovery
 

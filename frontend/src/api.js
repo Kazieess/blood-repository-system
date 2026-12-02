@@ -1,4 +1,4 @@
-// Same-origin cookie session client. Never imports the fictional demo store.
+// Same-origin cookie session client.
 export class ApiError extends Error {
   constructor(message, status, errors = {}, requestId = null) {
     super(message); this.name = 'ApiError'; this.status = status; this.errors = errors; this.requestId = requestId;

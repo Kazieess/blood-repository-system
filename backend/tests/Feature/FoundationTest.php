@@ -206,7 +206,7 @@ class FoundationTest extends TestCase
         $home = $this->get('/')->assertOk();
         $this->assertStringContainsString('src/connected.js', file_get_contents($workspace->baseResponse->getFile()->getPathname()));
         $this->assertStringContainsString('css/styles.css', file_get_contents($home->baseResponse->getFile()->getPathname()));
-        $this->assertStringContainsString('css/experience.css', file_get_contents($home->baseResponse->getFile()->getPathname()));
+        $this->assertStringContainsString('css/public-connected.css', file_get_contents($home->baseResponse->getFile()->getPathname()));
         $this->get('/css/styles.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=utf-8');
         $this->get('/src/connected.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
         $this->get('/assets/images/Logo%20-%20Primary.png')->assertOk();

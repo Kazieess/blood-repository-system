@@ -2,7 +2,7 @@ import { escapeHtml as e } from './ui.js';
 import { heading, table } from './components.js';
 import { bloodTypes, timestamp, pager } from './workspace-ui.js';
 
-export const labels = { reports: 'Inventory reports', 'donation-reports': 'Donation reports', publications: 'Public availability', staff: 'Staff accounts', trace: 'Linked blood units', donations: 'Donation history', inventory: 'Blood inventory', alerts: 'Stock alerts', 'stock-rules': 'Stock rules', assignments: 'Staff assignments', clinical: 'Clinical records', catalog: 'Laboratory catalog', backups: 'Backup & recovery' };
+export const labels = { forecasts: 'Release forecast', reports: 'Inventory reports', 'donation-reports': 'Donation reports', publications: 'Public availability', staff: 'Staff accounts', trace: 'Linked blood units', donations: 'Donation history', inventory: 'Blood inventory', alerts: 'Stock alerts', 'stock-rules': 'Stock rules', assignments: 'Staff assignments', clinical: 'Clinical records', catalog: 'Laboratory catalog', backups: 'Backup & recovery' };
 export const titleCase = value => String(value ?? '').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 export const action = (label, op, id = '', primary = false) => `<button type="button" class="button ${primary ? 'primary' : 'secondary'}" data-op="${e(op)}" data-id="${e(id)}">${e(label)}</button>`;
 export const notice = text => `<p class="notice">${e(text)}</p>`;

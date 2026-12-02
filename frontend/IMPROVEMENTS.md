@@ -1,6 +1,6 @@
 # Connected improvements: use and verification
 
-Delivered for local SQLite development on 9 November 2026. Open http://127.0.0.1:8000/workspace after starting Laravel. The independent public/staff demo at `/` remains fictional.
+Delivered for local SQLite development on 9 November 2026. Open http://127.0.0.1:8000/workspace after starting Laravel. /workspace uses staff authentication. The former demo at `/` has been retired.
 
 ## Start and migrate
 
@@ -98,7 +98,7 @@ After pulling this milestone, run the existing setup command to apply additive m
 
 1. Record a completed donation as its assigned worker. On an inventory unit, choose **Link source donation**, enter that donation's documentary reference and a reason, review, then save. Its Philippine collection date must match the donation date. Verify the unit again. Open **Linked blood units** from the donor profile to check the trace. The source link is permanent; check the documentary source carefully.
 2. In **Inventory reports**, compare grouped stock totals and expiry filters with saved units. Download filtered CSV. **Donation reports** include only your assigned records; a Report Viewer receives inventory/expiry reports only.
-3. As Red Cross Administrator, open **Public availability**, select a location, enter its approved public label and a validity duration, explicitly approve aggregate disclosure, review and publish. Visit http://127.0.0.1:8000/availability without login. Release/spoil a unit and refresh: the previous snapshot must be stale with no counts. Republish when appropriate, or withdraw it. The original / remains a fictional demonstration.
+3. As Red Cross Administrator, open **Public availability**, select a location, enter its approved public label and a validity duration, explicitly approve aggregate disclosure, review and publish. Visit http://127.0.0.1:8000/availability without login. Release/spoil a unit and refresh: the previous snapshot must be stale with no counts. Republish when appropriate, or withdraw it. The public home links to the published availability screen.
 4. As System Administrator, open **Staff accounts**. Create a fictional account with a unique email, initial password, your current administrator password and a reason. Passwords are hidden in review. Change its role or active status; old sessions must fail on their next request and donor grants must be revoked. Self-demotion/deactivation is blocked.
 5. Open **Change your password** from Workspace guide, or /recovery#change. Test current-password validation and the new login in a separate browser profile. /recovery explicitly states that reset email is unavailable until an approved mail service is configured. No email is sent by the default development configuration.
 6. Run the normal automated checks. The separate npm.cmd run test:mysql command requires a disposable MySQL service and REPOSITORY_MYSQL_TEST=isolated; do not point it at your working database. GitHub CI supplies the isolated service automatically.

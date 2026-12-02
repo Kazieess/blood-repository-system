@@ -24,7 +24,7 @@ From the workspace root, run:
 
     .\scripts\backend.ps1 serve
 
-Open http://127.0.0.1:8000/workspace. If no local staff account exists, provision it first with `scripts/backend.ps1 user`. This connected entry requires Laravel; VS Code Live Server can serve the original demo but cannot provide the authenticated API.
+Open http://127.0.0.1:8000/workspace. If no local staff account exists, provision it first with `scripts/backend.ps1 user`. The connected entry requires Laravel. The former demo was retired on 2 December 2026.
 
 ## Screen tree
 
@@ -40,7 +40,7 @@ Open http://127.0.0.1:8000/workspace. If no local staff account exists, provisio
 
 ## Source and compatibility
 
-`src/connected.js` remains the stable entry, delegating to `src/workspace.js`. Page presentation is in `src/workspace-ui.js`; donor editing helpers are in `src/workspace-forms.js`. `css/workspace.css` is scoped to the connected entry, preserving the existing demo styles and routes.
+`src/connected.js` remains the stable entry, delegating to `src/workspace.js`. Page presentation is in `src/workspace-ui.js`; donor editing helpers are in `src/workspace-forms.js`. `css/workspace.css` is scoped to the connected entry and real public pages.
 
 `src/api.js` keeps its existing methods and adds an optional request timeout. No backend endpoint, schema, permission, medical rule or database migration changed. The connected dependency graph is checked to ensure it does not import the fictional donor store. No donor records or drafts are stored in localStorage or sessionStorage.
 
@@ -60,4 +60,4 @@ The existing Happy DOM development tool is used for DOM integration checks; no n
 
 ## Deliberate boundary
 
-This milestone does not implement clinical assessments, donation history, inventory, live public availability, reports, SMS, account editing or password delivery. Those interfaces remain illustrative in the separate prototype until their APIs and approved rules exist. The current connected backend uses the already documented local SQLite configuration; no MySQL result is implied.
+This milestone does not implement clinical assessments, donation history, inventory, live public availability, reports, SMS, account editing or password delivery. See IMPROVEMENTS.md for the connected modules delivered after this milestone. The current connected backend uses the already documented local SQLite configuration; no MySQL result is implied.

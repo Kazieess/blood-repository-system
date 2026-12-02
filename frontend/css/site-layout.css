@@ -1,0 +1,59 @@
+/* Shared public chrome and staff workspace layout. */
+:root {
+  --site-width: 1250px;
+  --site-gutter: max(5%, calc((100% - var(--site-width)) / 2));
+  --site-canvas: #faf8f4;
+  --panel-radius: 14px;
+  --panel-padding: clamp(1rem, 2vw, 1.6rem);
+  --section-gap: clamp(1.25rem, 2.5vw, 2rem);
+  --display-serif: Georgia, serif;
+}
+body.public-view { display: flex; flex-direction: column; min-height: 100dvh; background: var(--site-canvas); }
+.public-view .site-header, .public-view .site-footer {
+  width: 100%; max-width: none; margin: 0; padding: .85rem var(--site-gutter);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.public-view .site-header { flex-wrap: nowrap; border-bottom: 1px solid var(--border); background: var(--site-canvas); }
+.public-view .site-header .public-brand { width: min(40vw, 210px); flex-shrink: 0; mix-blend-mode: multiply; }
+.site-header .public-brand img { display: block; width: 100%; height: auto; }
+.public-view .site-header nav { width: auto; display: flex; align-items: center; gap: clamp(.65rem, 2vw, 1.75rem); }
+.site-header nav a, .site-footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; font-weight: 600; }
+.site-header nav [aria-current="page"] { text-decoration: underline; text-underline-offset: .35em; }
+.public-view .site-footer { margin-top: auto; background: var(--navy); color: white; font-size: .9rem; flex-wrap: wrap; }
+.site-footer a { color: inherit; text-decoration: underline; }
+body:not(.public-view) > .site-footer { display: none; }
+.public-view .workspace { width: 100%; flex: 1; }
+.public-view .site-header .button, .button.primary, .button.secondary { border-radius: var(--radius-full); }
+.public-view .site-header .button { background: white; border: 1px solid var(--border); padding-inline: 1rem; }
+.public-view main.recovery-shell {
+  width: min(90%, 42rem); margin: clamp(2rem, 5vw, 4rem) auto; padding: clamp(1.5rem, 4vw, 3rem);
+  align-self: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--panel-radius); flex: none;
+}
+.recovery-shell h1 { font: 400 clamp(2rem, 4vw, 3rem)/1.1 var(--display-serif); }
+.recovery-shell a { display: inline-flex; align-items: center; color: var(--red); min-height: 44px; text-decoration: underline; }
+.recovery-shell .recovery-form { max-width: none; }
+.connected-workspace:not(.public-view) { background: var(--site-canvas); }
+.connected-workspace:not(.public-view) .workspace { min-height: 100dvh; display: flex; flex-direction: column; }
+.connected-workspace:not(.public-view) main {
+  width: 100%; max-width: var(--site-width); flex: 1; margin: 0 auto;
+  padding: var(--section-gap) clamp(1rem, 3vw, 2.5rem);
+}
+.connected-workspace .page-heading { border-bottom: 1px solid var(--border); padding-bottom: var(--panel-padding); margin-bottom: var(--section-gap); }
+.connected-workspace .page-heading .eyebrow { color: var(--red); }
+.connected-workspace .page-heading h1 { font-size: clamp(1.85rem, 3vw, 2.65rem); line-height: 1.12; }
+.connected-workspace .page-heading p:not(.eyebrow) { max-width: 68ch; }
+.connected-workspace :is(.panel, .workspace-summary article, .workspace-care-panel, .workspace-profile-strip, .ops-cards > li, dialog) { border-radius: var(--panel-radius); }
+.connected-workspace :is(.panel.padded, .section-heading, .filters, .workspace-summary article, .ops-cards > li) { padding: var(--panel-padding); }
+.connected-workspace .section-gap { margin-top: var(--section-gap); }
+.connected-workspace .section-heading h2, .connected-workspace .panel.padded > h2 { font: 400 clamp(1.4rem, 2vw, 1.75rem)/1.2 var(--display-serif); }
+.connected-workspace :is(.heading-actions, .dialog-actions, .ops-actions) { gap: .65rem; flex-wrap: wrap; }
+.connected-workspace .ops-cards > li { background: var(--surface); }
+.connected-workspace .login-form { border-radius: 0; }
+@media (max-width: 600px) {
+  .public-view .site-header { flex-wrap: wrap; gap: .4rem; }
+  .public-view .site-header nav { width: 100%; justify-content: space-between; border-top: 1px solid var(--border); padding-top: .35rem; }
+  .public-view .site-header .public-brand { width: 160px; }
+  .public-view .site-footer { gap: 0 1rem; }
+  .connected-workspace .heading-actions:empty { display: none; }
+  .connected-workspace :is(.heading-actions, .dialog-actions, .ops-actions) .button { white-space: normal; }
+}
