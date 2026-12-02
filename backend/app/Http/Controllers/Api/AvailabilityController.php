@@ -20,7 +20,7 @@ class AvailabilityController extends Controller
         $record = AvailabilitySnapshot::orderByDesc('sequence')->first();
         $state = ! $record || $record->withdrawn_at ? 'unavailable' : ($record->valid_until->lessThanOrEqualTo(now()) ? 'stale' : 'available');
 
-        return response()->json(['state' => $state, 'data' => $state === 'available' ? $record->payload : [], 'published_at' => $record?->published_at?->toISOString(), 'valid_until' => $record?->valid_until?->toISOString(), 'message' => 'Availability is a published snapshot, not a reservation or guarantee of release. Contact authorized staff to confirm.'])->header('Cache-Control', 'no-store');
+        return response()->json(['state' => $state, 'data' => $state === 'available' ? $record->payload : [], 'published_at' => $record?->published_at?->toISOString(), 'valid_until' => $record?->valid_until?->toISOString(), 'facility_contact' => $state === 'available' ? $record->facility_contact : null, 'message' => 'Availability is a published snapshot, not a reservation or guarantee of release. Contact authorized staff to confirm.'])->header('Cache-Control', 'no-store');
     }
 
     public function index(Request $request): JsonResponse
@@ -33,11 +33,24 @@ class AvailabilityController extends Controller
     public function publish(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasPermission('availability.publish'), 403);
-        $input = $request->validate(['location' => ['required', 'string', 'max:100'], 'public_label' => ['required', 'string', 'min:2', 'max:100'], 'valid_minutes' => ['required', 'integer', 'between:1,1440'], 'confirmed' => ['accepted'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $input = $request->validate([
+            'location' => ['required', 'string', 'max:100'],
+            'public_label' => ['required', 'string', 'min:2', 'max:100'],
+            'public_phone' => ['nullable', 'string', 'max:32', 'regex:/^\+?(?=(?:\D*\d){7,15}\D*$)[0-9() -]+$/D'],
+            'public_hours' => ['nullable', 'string', 'max:150'],
+            'valid_minutes' => ['required', 'integer', 'between:1,1440'],
+            'confirmed' => ['accepted'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
         $key = $request->header('Idempotency-Key');
         abort_unless(Str::isUuid($key), 422);
         $input['valid_minutes'] = (int) $input['valid_minutes'];
         $input['confirmed'] = true;
+        foreach (['public_phone', 'public_hours'] as $field) {
+            if (($input[$field] ?? null) === null) {
+                unset($input[$field]);
+            }
+        }
         $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
         try {
             $record = DB::transaction(function () use ($request, $input, $key, $hash): AvailabilitySnapshot {
@@ -56,6 +69,13 @@ class AvailabilityController extends Controller
                     $until = Carbon::parse($expiry);
                 }
                 $record = new AvailabilitySnapshot(['request_hash' => $hash, 'payload' => $rows->map(fn ($row) => ['blood_type' => $row->blood_type, 'component' => $row->component, 'location' => $input['public_label'], 'units' => (int) $row->units])->all(), 'published_by' => $request->user()->id, 'published_at' => now(), 'valid_until' => $until]);
+                if (isset($input['public_phone']) || isset($input['public_hours'])) {
+                    $record->facility_contact = [
+                        'label' => $input['public_label'],
+                        'phone' => $input['public_phone'] ?? null,
+                        'hours' => $input['public_hours'] ?? null,
+                    ];
+                }
                 $record->id = $key;
                 $record->save();
                 AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'availability.published', 'subject_id' => $key, 'reason' => $input['reason'], 'changed_fields' => ['aggregate_snapshot'], 'request_id' => $request->attributes->get('request_id')]);

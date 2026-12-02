@@ -37,6 +37,12 @@ main.landing { flex: 1; width: min(90%, 1250px); min-height: 0; margin: 0 auto; 
 }
 
 /* Availability publication and inventory */
+.facility-contact { margin-block: 1rem; padding: var(--panel-padding); background: var(--surface); border: 1px solid var(--border); border-radius: var(--panel-radius); }
+.facility-contact h2 { font: 400 1.6rem var(--display-serif); }
+.facility-contact dl { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: 1rem 0 0; }
+.facility-contact dt { color: var(--muted); font-size: .9rem; }
+.facility-contact dd { margin: 0; }
+.facility-contact a { text-decoration: underline; }
 main.stock-board { padding-block: clamp(2rem, 4.5vw, 4.5rem); overflow-wrap: anywhere; }
 .stock-intro { display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-bottom: 1.6rem; margin-bottom: 2rem; border-bottom: 1px solid #cdc9c1; }
 .stock-intro h1 { margin: .7rem 0 0; }

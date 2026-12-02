@@ -85,6 +85,25 @@ class ReportAvailabilityTest extends TestCase
         $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonPath('state', 'unavailable');
     }
 
+    public function test_optional_public_contact_follows_publication_approval_and_expiry(): void
+    {
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $this->stock($admin, 'pending');
+        $body = ['location' => 'Fictional store', 'public_label' => 'QA facility', 'public_phone' => '+1 (202) 555-0100',
+            'public_hours' => 'Mon-Fri 09:00-16:00', 'valid_minutes' => 10, 'confirmed' => true, 'reason' => 'QA contact'];
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $this->postJson('/api/v1/publications', [...$body, 'public_phone' => 'staff@example.test'], $key)->assertUnprocessable();
+        $this->postJson('/api/v1/publications', [...$body, 'confirmed' => false], $key)->assertUnprocessable();
+        $this->postJson('/api/v1/publications', $body, $key)->assertCreated();
+        $this->postJson('/api/v1/publications', [...$body, 'public_hours' => 'Saturday'], $key)->assertConflict();
+        $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonPath('facility_contact.label', 'QA facility')->assertJsonPath('facility_contact.phone', $body['public_phone'])
+            ->assertJsonPath('facility_contact.hours', $body['public_hours']);
+        $this->travel(11)->minutes();
+        $this->getJson('/api/v1/public/availability')->assertJsonPath('facility_contact', null);
+    }
+
     public function test_stock_change_invalidates_publication_and_denied_staff_cannot_publish(): void
     {
         $admin = $this->staff();

@@ -15,6 +15,6 @@ class AvailabilitySnapshot extends Model
 
     protected function casts(): array
     {
-        return ['payload' => 'array', 'published_at' => 'immutable_datetime', 'valid_until' => 'immutable_datetime', 'withdrawn_at' => 'immutable_datetime'];
+        return ['payload' => 'array', 'facility_contact' => 'array', 'published_at' => 'immutable_datetime', 'valid_until' => 'immutable_datetime', 'withdrawn_at' => 'immutable_datetime'];
     }
 }

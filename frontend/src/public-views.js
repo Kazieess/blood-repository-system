@@ -9,6 +9,15 @@ function stockCard(row) {
   </dl></li>`;
 }
 
+function facilityContact(contact) {
+  if (!contact || (!contact.phone && !contact.hours)) return '';
+  const dial = String(contact.phone || '').replace(/[() -]/g, '');
+  const phone = /^\+?\d{7,15}$/.test(dial)
+    ? `<div><dt>Facility phone</dt><dd><a class="text-link" href="tel:${dial}">${e(contact.phone)}</a></dd></div>` : '';
+  const hours = contact.hours ? `<div><dt>Opening hours (PHT)</dt><dd>${e(contact.hours)}</dd></div>` : '';
+  return `<section class="facility-contact"><h2>${e(contact.label)}</h2><dl>${phone}${hours}</dl></section>`;
+}
+
 export function availabilityView(result) {
   const current = result.state === 'available' && Date.parse(result.valid_until) > Date.now();
   const stale = result.state === 'stale' || (result.state === 'available' && !current);
@@ -28,5 +37,5 @@ export function availabilityView(result) {
         <button class="button secondary" id="refresh-availability">${error ? 'Try again' : 'Refresh availability'}</button>
       </div>
       ${current ? '' : '<img class="stock-art" src="/assets/images/repository-drop.png" width="960" height="640" alt="">'}
-    </section>${current && result.data.length ? '<ul class="availability-grid" aria-label="Published stock counts">' + result.data.map(stockCard).join('') + '</ul>' : ''}`;
+    </section>${current ? facilityContact(result.facility_contact) : ''}${current && result.data.length ? '<ul class="availability-grid" aria-label="Published stock counts">' + result.data.map(stockCard).join('') + '</ul>' : ''}`;
 }

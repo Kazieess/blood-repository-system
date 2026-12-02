@@ -10,6 +10,14 @@ test('public availability hides stale counts and escapes approved labels', () =>
   assert.ok(!availabilityView({ ...result, valid_until: '2020-01-01T00:00:00Z' }).includes('99'));
   assert.match(availabilityView({ ...result, state: 'unavailable' }), /not published/);
 });
+test('public contact is clickable, escaped, and hidden when its publication expires', () => {
+  const result = { state: 'available', valid_until: new Date(Date.now() + 60000).toISOString(), data: [],
+    facility_contact: { label: 'QA Center', phone: '+1 (202) 555-0100', hours: '<Mon-Fri>' } };
+  assert.match(availabilityView(result), /href="tel:\+12025550100"/);
+  assert.match(availabilityView(result), /&lt;Mon-Fri&gt;/);
+  assert.ok(!availabilityView({ ...result, state: 'stale' }).includes('tel:'));
+  assert.ok(!availabilityView({ ...result, facility_contact: null }).includes('facility-contact'));
+});
 test('report pagination uses actual server page size and retains filters', () => {
   const html = reports({ section: 'reports', params: new URLSearchParams('kind=expiry&location=QA&page=2'), data: { data: [{ blood_type: 'O+', component: '<img>', location: 'QA', stock_state: 'expired', units: 2 }], meta: { total: 26, current_page: 2, last_page: 2 }, scope: 'Inventory aggregates', generated_at: '2026-11-09T00:00:00Z' } });
   assert.match(html, /26.*26 of 26/); assert.ok(html.includes('kind=expiry&amp;location=QA')); assert.ok(html.includes('&lt;img&gt;'));

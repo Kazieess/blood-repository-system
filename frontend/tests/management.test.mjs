@@ -31,8 +31,8 @@ test('connected management reviews publications and accounts without exposing pa
  await submit();assert.equal(writes.length,0);assert.ok(!document.querySelector('.ops-review').textContent.includes('Fictional-Password9!'));assert.ok(!document.querySelector('.ops-review').textContent.includes('Administrator9!'));
  await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(users.length,1);assert.equal(document.querySelector('#record-dialog').innerHTML,'');
  browser.location.hash='#/publications';await wait(()=>document.querySelector('[data-op="publication-new"]'));
- click('[data-op="publication-new"]');fill('public_label','QA Public Center');fill('valid_minutes','20');fill('reason','Fictional publication');document.querySelector('[name="confirmed"]').checked=true;
- await submit();assert.equal(publications.length,0);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
+ click('[data-op="publication-new"]');fill('public_label','QA Public Center');fill('valid_minutes','20');fill('public_hours','Mon-Fri 09:00-16:00');fill('reason','Fictional publication');document.querySelector('[name="confirmed"]').checked=true;
+ await submit();assert.equal(publications.length,0);assert.match(document.querySelector('.ops-review').textContent,/Mon-Fri/);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
  click('[data-op="publication-withdraw"]');fill('reason','Fictional withdrawal');await submit();await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.ok(publications[0].withdrawn_at);
  browser.location.hash='#/reports';await wait(()=>document.querySelector('#main').textContent.includes('QA Component'));assert.ok(document.querySelector('[data-op="report-export"]'));
  await browser.close();
