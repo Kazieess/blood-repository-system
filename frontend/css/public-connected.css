@@ -7,22 +7,14 @@
 
 /* Shared by the public home, availability, and account recovery pages. */
 .public-view { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.public-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1rem max(1rem, calc((100% - 1000px) / 2)); background: white; border-bottom: 1px solid var(--border); }
-.public-brand { display: block; width: min(48vw, 220px); }
-.public-brand img { display: block; width: 100%; height: auto; }
 main.public-connected { flex: 1; min-height: 0; padding: 0; margin-block: clamp(2rem, 5vw, 4rem); }
 main.public-connected > h1 + p, .public-connected .padded > * + * { margin-top: 1rem; }
-footer.public-connected { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 1rem; color: var(--muted); }
 
 .public-connected:has(.recovery-form), main.public-connected:has(> h1) { align-self:center; flex:0 1 auto; width:min(calc(100% - 2rem), 42rem); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--border); background:white; border-radius:var(--radius-lg); }
 .public-connected > .recovery-form, .public-connected > .notice, .public-connected > p:last-child { margin-top:1.25rem; }
 
 /* Public landing page */
 .repository-home { background: #faf8f4; }
-.repository-home .public-header, .landing-footer { padding-inline: max(5%, calc((100% - 1250px) / 2)); }
-.repository-home .public-header { background: #faf8f4; flex-wrap: nowrap; padding-block: .8rem; }
-.repository-home .public-brand { width: min(46vw, 210px); mix-blend-mode: multiply; }
-.repository-home .public-header .button { border-radius: 2rem; }
 main.landing { flex: 1; width: min(90%, 1250px); min-height: 0; margin: 0 auto; padding: 0; }
 .landing-hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(2rem, 4vw, 5rem); padding-block: clamp(2.5rem, 5.5vw, 6rem); }
 .landing-copy { min-width: 0; }
@@ -37,8 +29,6 @@ main.landing { flex: 1; width: min(90%, 1250px); min-height: 0; margin: 0 auto; 
 .visit-guide h2 { font-family: Georgia, serif; font-weight: 400; font-size: 2rem; }
 .visit-guide h3 { font-size: 1.05rem; }
 .visit-guide p { margin-top: .45rem; max-width: 38ch; color: #475761; }
-.landing-footer { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding-block: 1rem; color: white; background: var(--navy); font-size: .9rem; }
-.landing-footer a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; }
 @media (max-width: 740px) {
   .landing-hero, .visit-guide { grid-template-columns: 1fr; }
   .landing-hero { gap: 2rem; }

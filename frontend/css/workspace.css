@@ -125,9 +125,6 @@
 
 /* Staff entry and daily workspace */
 .connected-workspace { background: #f8f7f4; }
-.connected-workspace.public-view .public-header { border-bottom: 1px solid var(--border); max-width: 1120px; }
-.connected-workspace.public-view .public-brand { width: min(46vw, 210px); }
-.connected-workspace.public-view .public-header .button { border-radius: 2rem; }
 .connected-workspace .login-layout { max-width: 980px; align-items: stretch; margin-block: clamp(1.5rem, 5vw, 4rem); padding: 0; gap: 0; overflow: hidden; background: white; border: 1px solid var(--border); border-radius: 1rem; }
 .connected-workspace .login-intro { display: flex; flex-direction: column; justify-content: space-between; border: 0; padding: 0; color: white; background: var(--navy); }
 .connected-workspace .login-intro > div { padding: clamp(1.5rem, 3.5vw, 3rem); }

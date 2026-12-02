@@ -9,12 +9,13 @@
   <link rel="stylesheet" href="/css/workspace.css">
   <link rel="stylesheet" href="/css/public-connected.css">
   <script type="module" src="/src/availability.js"></script>
+  <link rel="stylesheet" href="/css/site-layout.css">
 </head>
 <body class="public-view repository-home">
   <a class="skip-link" href="#main">Skip to main content</a>
-  <header class="public-header">
+  <header class="public-header site-header">
     <a class="public-brand" href="/"><img src="/assets/images/Logo%20-%20Primary.png" width="595" height="145" alt="Davao del Sur Blood Repository"></a>
-    <a class="button secondary" href="/workspace">Staff sign-in <span aria-hidden="true">↗</span></a>
+    <nav aria-label="Public navigation"><a href="/">Home</a><a href="/availability" aria-current="page">Availability</a><a class="button secondary" href="/workspace">Staff sign-in</a></nav>
   </header>
   <main class="landing stock-board" id="main" tabindex="-1">
     <header class="stock-intro">
@@ -24,6 +25,6 @@
     <div id="publication"><p role="status">Checking published availability…</p></div>
     <noscript><p>Enable JavaScript to check the latest publication.</p></noscript>
   </main>
-  <footer class="landing-footer"><span>Davao del Sur Blood Repository</span><a href="/">Back to public home</a></footer>
+  <footer class="site-footer"><span>Davao del Sur Blood Repository</span><a href="/recovery">Staff password assistance</a></footer>
 </body>
 </html>

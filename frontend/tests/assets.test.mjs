@@ -26,3 +26,14 @@ test('the connected entry dependency graph never imports the fictional donor sto
   assert.ok([...visited].some(path => path.endsWith('workspace.js')));
   assert.ok([...visited].some(path => path.endsWith('api.js')));
 });
+
+test('every public entry uses the same navigation and shared layout stylesheet', async () => {
+  for (const entry of ['index', 'availability', 'recovery', 'connected']) {
+    const html = await readFile(resolve(root, entry + '.html'), 'utf8');
+    const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)];
+    assert.equal(styles.at(-1)[1], '/css/site-layout.css', entry);
+    const nav = html.match(/<nav aria-label="Public navigation">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(link => link[1]), ['/', '/availability', '/workspace'], entry);
+    assert.match(html, /<footer class="site-footer">/, entry);
+  }
+});
