@@ -29,3 +29,14 @@ main.public-connected > h1 + p, .public-connected .padded > * + * { margin-top: 
 .publication-time { font-size: .95rem; }
 .publication-status + .availability-grid { margin-top: 1.5rem; }
 footer.public-connected { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 1rem; color: var(--muted); }
+
+.home-intro { display:grid; border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; background:white; }
+.home-lead, .home-staff { padding:clamp(1.5rem,5vw,4rem); display:grid; align-content:center; justify-items:start; gap:1.25rem; }
+.home-lead p:not(.eyebrow), .home-staff p { max-width:48ch; line-height:1.7; }
+.home-lead small { color:var(--muted); }
+.home-staff { background:var(--navy); color:white; }
+.home-staff .button { background:white; color:var(--navy); }
+.home-staff .text-link { color:white; text-decoration:underline; padding-block:.5rem; }
+.public-connected:has(.recovery-form), main.public-connected:has(> h1) { align-self:center; flex:0 1 auto; width:min(calc(100% - 2rem), 42rem); padding:clamp(1.25rem,4vw,2.5rem); border:1px solid var(--border); background:white; border-radius:var(--radius-lg); }
+.public-connected > .recovery-form, .public-connected > .notice, .public-connected > p:last-child { margin-top:1.25rem; }
+@media(min-width:760px){ .home-intro { grid-template-columns: 3fr 2fr; } }

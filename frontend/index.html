@@ -15,12 +15,20 @@
     <a class="button secondary" href="/workspace">Staff sign-in</a>
   </header>
   <main class="public-connected" id="main">
-    <section class="panel padded">
-      <p class="eyebrow">DAVAO DEL SUR</p>
-      <h1>Blood Repository and Donor Monitoring System</h1>
-      <p>View published blood availability. Authorized staff can sign in to manage donor records, inventory, and reports.</p>
-      <p><a class="button primary" href="/availability">View blood availability</a></p>
-      <p>Published counts are for reference. Contact the facility to confirm availability.</p>
+    <section class="home-intro" aria-labelledby="home-title">
+      <div class="home-lead">
+        <p class="eyebrow">Davao del Sur</p>
+        <h1 id="home-title">Blood availability</h1>
+        <p>Check the latest blood stock counts published by the repository. Each publication lists the blood type, component, and location.</p>
+        <a class="button primary" href="/availability">Check availability</a>
+        <small>Contact the facility to confirm stock before travelling.</small>
+      </div>
+      <aside class="home-staff" aria-labelledby="staff-title">
+        <h2 id="staff-title">Staff workspace</h2>
+        <p>Access assigned donor records, inventory, and reports with your staff account.</p>
+        <a class="button secondary" href="/workspace">Sign in to workspace</a>
+        <a class="text-link" href="/recovery">Password assistance</a>
+      </aside>
     </section>
   </main>
 </body>

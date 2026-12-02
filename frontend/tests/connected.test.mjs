@@ -71,7 +71,7 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.equal(document.querySelector('#staff-email').value, 'staff@example.test'); assert.equal(document.querySelector('#staff-password').value, '');
   assert.match(document.querySelector('#login-email-error').textContent, /invalid/);
   rejectLogin = false; submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' }); await tick();
-  assert.match(document.querySelector('main').textContent, /Good records start here/);
+  assert.match(document.querySelector('main').textContent, /Workspace overview/);
   assert.match(document.querySelector('main').textContent, /Accessible donor records0/);
   await go('donors');
   click('[data-command="create"]');

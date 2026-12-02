@@ -111,3 +111,14 @@
 @media (prefers-reduced-motion: reduce) {
   .connected-workspace .loading-indicator { animation: none; }
 }
+
+.connected-workspace .section-picker { align-items:center; justify-content:center; gap:.75rem; padding:.65rem 1rem max(.65rem,env(safe-area-inset-bottom)); }
+.section-picker label { font-weight:600; font-size:.9rem; }
+.section-picker select { width:min(60vw,25rem); min-height:44px; border:1px solid var(--workspace-control-border); border-radius:var(--radius-sm); padding:.5rem; background:white; color:var(--navy); font:inherit; }
+.connected-workspace .topbar { flex-wrap:wrap; gap:.5rem 1rem; }
+.connected-workspace .workspace-name { flex:1 1 auto; }
+.connected-workspace .login-intro { border-left:4px solid var(--red); padding-left:1.25rem; }
+.connected-workspace .login-form .text-link { width:fit-content; }
+.connected-workspace .sidebar nav { gap:.15rem; }
+.connected-workspace .sidebar nav a { min-height:44px; }
+@media(max-width:639px){ .connected-workspace .login-layout { padding-block:1.5rem; gap:1rem; } .connected-workspace .login-intro h1 { font-size:2rem; } .connected-workspace .login-intro > p:not(.eyebrow) { margin-top:.5rem; } }

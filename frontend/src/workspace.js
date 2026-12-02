@@ -27,6 +27,28 @@ function toast(message) {
 }
 function errorText(error) { return error instanceof ApiError ? error.message + (error.requestId ? ` Reference: ${error.requestId}` : '') : 'The request could not be completed. Try again.'; }
 function hydrate() { document.querySelectorAll('[data-icon]').forEach(item => { item.innerHTML = icon(item.dataset.icon); }); }
+const sectionPicker = document.querySelector('#workspace-section');
+sectionPicker.addEventListener('change', () => {
+  if (sectionPicker.value) navigate(sectionPicker.value);
+});
+function updatePicker(section) {
+  sectionPicker.replaceChildren();
+  if (!user) return;
+  for (const link of document.querySelectorAll('.sidebar nav a[data-section]')) {
+    if (link.hidden) continue;
+    const option = document.createElement('option');
+    option.value = link.dataset.section;
+    option.textContent = link.textContent.trim();
+    sectionPicker.append(option);
+  }
+  if (![...sectionPicker.options].some(option => option.value === section)) {
+    const current = document.createElement('option');
+    current.value = '';
+    current.textContent = sectionLabels[section] || 'Choose a section';
+    sectionPicker.prepend(current);
+    sectionPicker.value = '';
+  } else sectionPicker.value = section;
+}
 function updateShell(section) {
   document.body.classList.toggle('public-view', !user);
   document.querySelector('#account-label').textContent = user?.name ?? 'Account';
@@ -35,6 +57,7 @@ function updateShell(section) {
   document.querySelector('.sidebar .brand').href = '#/overview';
   document.querySelectorAll('[data-feature]').forEach(link => { link.hidden = !allowed(link.dataset.feature); });
   document.querySelectorAll('[data-section]').forEach(link => { if (link.dataset.section === section) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
+  updatePicker(section);
   hydrate();
   operations.watchAlerts();
 }
