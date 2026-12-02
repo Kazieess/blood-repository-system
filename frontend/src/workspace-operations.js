@@ -4,7 +4,8 @@ import * as view from './operations-views.js';
 import * as management from './management-views.js';
 import { bloodTypes, timestamp } from './workspace-ui.js';
 
-const permissions = { donations: 'donors.read', inventory: 'inventory.read', assignments: 'assignments.manage', alerts: 'inventory.read', 'stock-rules': 'alerts.manage', clinical: 'donors.read', catalog: 'clinical.catalog', backups: 'backups.manage', trace: 'inventory.read', reports: 'reports.read', 'donation-reports': 'donors.read', publications: 'availability.publish', staff: 'users.manage' };
+const permissions = { forecasts: 'reports.read', donations: 'donors.read', inventory: 'inventory.read', assignments: 'assignments.manage', alerts: 'inventory.read', 'stock-rules': 'alerts.manage', clinical: 'donors.read', catalog: 'clinical.catalog', backups: 'backups.manage', trace: 'inventory.read', reports: 'reports.read', 'donation-reports': 'donors.read', publications: 'availability.publish', staff: 'users.manage' };
+import { releaseForecast } from './forecast-views.js';
 const get = (path, signal) => request('/api/v1' + path, { signal });
 const enc = encodeURIComponent;
 export const toInstant = value => new Date(`${value}${value.length === 16 ? ':00' : ''}+08:00`).toISOString();
@@ -68,6 +69,11 @@ export class WorkspaceOperations {
   }
   async render(section, id, params, signal) {
     if (!this.allowed(permissions[section])) throw new ApiError('Your account cannot access this workspace.', 403);
+    if (section === 'forecasts') {
+      const data = await get('/forecasts/releases', signal);
+      if (signal?.aborted) throw new DOMException('Navigation changed.', 'AbortError');
+      return releaseForecast({ data });
+    }
     const query = '?' + params;
     const state = { section, id, params: new URLSearchParams(params) };
     if (section === 'donations' || section === 'clinical' || section === 'trace') {
@@ -112,7 +118,7 @@ export class WorkspaceOperations {
     return `<section class="panel padded section-gap"><h2>History & assigned access</h2><p>${Number(donor.donation_count ?? 0)} recorded completed donations. Historical coverage may be incomplete.</p><div class="ops-actions"><a href="#/donations/${e(donor.id)}" class="button secondary">Donation history</a>${this.allowed('inventory.read') ? `<a href="#/trace/${e(donor.id)}" class="button secondary">Linked blood units</a>` : ''}${grants.some(permission => permission.endsWith('.read')) ? `<a href="#/clinical/${e(donor.id)}" class="button secondary">Restricted clinical records</a>` : ''}${this.allowed('assignments.manage') ? `<a href="#/assignments/${e(donor.id)}" class="button secondary">Manage staff assignments</a>` : ''}</div></section>`;
   }
   links() {
-    return `<section class="panel padded section-gap"><h2>Connected operations</h2><nav class="ops-links" aria-label="Operational workspaces">${[['reports', 'reports.read'], ['donation-reports', 'donors.read'], ['publications', 'availability.publish'], ['staff', 'users.manage'], ['inventory', 'inventory.read'], ['assignments', 'assignments.manage'], ['alerts', 'inventory.read'], ['stock-rules', 'alerts.manage'], ['catalog', 'clinical.catalog'], ['backups', 'backups.manage']].filter(([, permission]) => this.allowed(permission)).map(([section]) => `<a class="button secondary" href="#/${section}">${e(view.labels[section])}</a>`).join('')}</nav><p><a class="text-link" href="/recovery#change">Change your password</a></p><p>Donation history and permitted clinical categories are available from each assigned donor profile.</p></section>`;
+    return `<section class="panel padded section-gap"><h2>Connected operations</h2><nav class="ops-links" aria-label="Operational workspaces">${[['forecasts', 'reports.read'], ['reports', 'reports.read'], ['donation-reports', 'donors.read'], ['publications', 'availability.publish'], ['staff', 'users.manage'], ['inventory', 'inventory.read'], ['assignments', 'assignments.manage'], ['alerts', 'inventory.read'], ['stock-rules', 'alerts.manage'], ['catalog', 'clinical.catalog'], ['backups', 'backups.manage']].filter(([, permission]) => this.allowed(permission)).map(([section]) => `<a class="button secondary" href="#/${section}">${e(view.labels[section])}</a>`).join('')}</nav><p><a class="text-link" href="/recovery#change">Change your password</a></p><p>Donation history and permitted clinical categories are available from each assigned donor profile.</p></section>`;
   }
   isDirty() {
     const form = this.context.dialog.querySelector('.operation-form');

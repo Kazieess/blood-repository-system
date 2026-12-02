@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\DonationController;
 use App\Http\Controllers\Api\DonorController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\PasswordController;
+use App\Http\Controllers\Api\ReleaseForecastController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\StaffController;
 use App\Http\Controllers\Api\StockAlertController;
@@ -80,6 +81,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::patch('/donors/{donor}/clinical/{category}/{entry}', [ClinicalController::class, 'update'])->whereUuid('donor')->whereUuid('entry');
         Route::post('/donors/{donor}/clinical/{category}/{entry}/review', [ClinicalController::class, 'review'])->whereUuid('donor')->whereUuid('entry');
         Route::get('/donors/{donor}/clinical/{category}/{entry}/history', [ClinicalController::class, 'history'])->whereUuid('donor')->whereUuid('entry');
+        Route::get('/forecasts/releases', ReleaseForecastController::class)->name('forecasts.releases');
         Route::get('/reports/{kind}', [ReportController::class, 'index']);
         Route::post('/reports/{kind}/export', [ReportController::class, 'export']);
         Route::get('/publications', [AvailabilityController::class, 'index']);

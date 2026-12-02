@@ -1,4 +1,4 @@
-/* Phase 2 is scoped to the connected entry; public and demo layouts stay independent. */
+/* Connected layouts and shared controls used by public pages. */
 .connected-workspace { --workspace-accent: #b5262d; --workspace-panel-gap: 24px; --workspace-control-border: #7c8a94; }
 .connected-workspace main { min-width: 0; }
 .connected-workspace h1, .connected-workspace h2, .connected-workspace .person strong { overflow-wrap: anywhere; }

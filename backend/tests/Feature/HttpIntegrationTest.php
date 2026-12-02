@@ -59,6 +59,12 @@ class HttpIntegrationTest extends TestCase
             }
 
             $this->assertTrue($ready, 'Isolated HTTP test server did not become ready.');
+            $home = $client->get('/');
+            $this->assertSame(200, $home->getStatusCode());
+            $this->assertStringContainsString('href="/availability"', (string) $home->getBody());
+            $this->assertSame(404, $client->get('/src/model.js')->getStatusCode());
+            $this->assertSame(404, $client->get('/src/data.js')->getStatusCode());
+            $this->assertSame(401, $client->get('/api/v1/forecasts/releases')->getStatusCode());
             $asset = $client->get('/src/api.js');
             $this->assertSame(200, $asset->getStatusCode());
             $this->assertSame('text/javascript; charset=utf-8', $asset->getHeaderLine('Content-Type'));
