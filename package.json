@@ -9,6 +9,7 @@
   },
   "packageManager": "npm@11.19.1",
   "scripts": {
+    "preview:availability": "node scripts/availability-preview.mjs",
     "check": "node scripts/test.mjs syntax",
     "test": "node scripts/test.mjs frontend",
     "test:backend": "node scripts/test.mjs backend",

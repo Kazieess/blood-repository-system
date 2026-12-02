@@ -279,3 +279,7 @@ Also complete the [connected improvements walkthrough](IMPROVEMENTS.md): assignm
 Related references: [Phase 2 scope](PHASE-2.md), [verification notes](QA.md), [frontend routes](README.md), [backend setup](../backend/README.md), [permission matrix and acceptance criteria](../docs/backend/FOUNDATION.md).
 
 Verified on 18 November 2026: [GitHub Actions run 44144278513](https://github.com/Kazieess/blood-repository-system/actions/runs/44144278513) passed frontend checks on Windows/Linux (45 tests each), SQLite backend checks (59 tests, 510 assertions) and isolated MySQL 8.4.13 checks (55 tests, 444 assertions). SQLite-specific backup and HTTP tests run in the SQLite job. This is automated compatibility evidence, not production recovery or browser acceptance.
+
+## Preview fictional availability
+
+From the project root run `npm.cmd run preview:availability` and open http://127.0.0.1:8011/availability. The launcher creates a new temporary SQLite database, applies the real migrations, and inserts one fictional aggregate publication for the public page. Expect O+ red cells (5), A+ plasma (3), and AB− platelets (2) at Fictional QA facility. The publication expires after two hours. Restart the preview for a fresh database and publication. Ctrl+C stops the preview. The terminal prints the temporary database path for inspection or cleanup. The normal server on port 8000 uses its own database.
