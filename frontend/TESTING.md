@@ -9,10 +9,10 @@ Use this guide to test the currently implemented frontend and backend foundation
 | Connected staff workspace, frontend Phase 2 | http://127.0.0.1:8000/workspace | Real login, server permissions, saved donor records, corrections and audit activity |
 | Connected public availability | http://127.0.0.1:8000/availability | Explicitly published aggregate snapshots, freshness and withdrawal; no private donor data |
 | Password assistance | http://127.0.0.1:8000/recovery | Disabled-mail guidance and reset-link consumption; use `/recovery#change` while signed in to change your password |
-| Public and staff demonstration | http://127.0.0.1:8000/ | Hero, locator examples and simulated operational screens using fictional in-memory records |
+| Public home | http://127.0.0.1:8000/ | Links to approved availability and staff sign-in |
 | Minimal backend health response | http://127.0.0.1:8000/api/v1/health | Application/database health endpoint; not a complete monitoring system |
 
-The demo's role selector does not sign you into the connected workspace. Demo changes reset on reload; connected saves persist. Assigned donation history, inventory, in-app alerts, restricted clinical records and local SQLite recovery are now connected. Follow [the improvements walkthrough](IMPROVEMENTS.md) for their setup and checks. Connected traceability, reports, publication and staff-account checks are also in that walkthrough. Public availability, reports and external SMS in the independent demo remain illustrations.
+Staff operations use real sessions and persist records. Follow the [staff walkthrough](IMPROVEMENTS.md) for connected workflows.
 
 Use fictional test data. Local browser testing writes to your configured development database; automated backend tests use isolated SQLite databases. Do not use a production database for these steps. A separate isolated MySQL 8.4.13 CI suite has passed; production environment validation remains separate work.
 
@@ -164,33 +164,18 @@ Create additional fictional accounts using the same `-Action user` command, each
 
 Red Cross Administrators manage explicit assignments through a reference-only queue. Existing records begin assigned to their creator; new records receive the creator assignment under the provisioned create permission. Clinical actions require separate grants. System Administrator has audit and technical backups without operational donor access. See [the current matrix](../docs/backend/OPERATIONS.md).
 
-## 6. Public and staff demo checklist
+## 6. Public pages and forecasts
 
-Open **http://127.0.0.1:8000/**. This is a separate prototype, including when reached from the connected sign-in page. Staff demo routes use the role-preview selector rather than real credentials.
-
-- [ ] Hero: branding, navigation and calls to action lead to working routes.
-- [ ] Availability locator: normal, stale and unavailable previews; refresh timestamp and availability disclaimers; no private donor fields.
-- [ ] Help, privacy, sign-in design and recovery design: readable content and working navigation; no claim that password recovery sends email.
-- [ ] Choose a demo operational role: overview, donor search, profile, correction, assessment and donation history respond to fictional input.
-- [ ] Inventory: add a unique fictional unit, verify it, exercise stock transitions with reasons, and check that terminal actions cannot repeat.
-- [ ] Publish a sample public snapshot: only the intended aggregate counts appear in the locator; no donor names become public.
-- [ ] Reports: date/type filters and CSV download reflect matching sample records. Keep downloaded files local.
-- [ ] Notifications: compose, inspect and simulate outcomes; no real SMS is sent.
-- [ ] Choose the System Administrator demo role: exercise user, audit, backup/recovery metadata and settings screens. No real account, backup or restore is created by this demo.
-- [ ] Try a route the selected demo role cannot access. Expected: denial state.
-- [ ] Reload. Expected: fictional changes reset; real connected records are unaffected.
-
-If testing the static demo alone without Laravel, run this from the project root and use http://127.0.0.1:8080/:
-
-```powershell
-& ".\.tools\php84\php.exe" -S 127.0.0.1:8080 -t frontend
-```
-
-Keep that terminal open and stop with Ctrl+C. Port 8080 and VS Code Live Server cannot supply the connected authentication/API.
+- [ ] Open the public home. Availability opens the published stock page and Staff sign-in opens the connected workspace.
+- [ ] Check current, stale and unavailable snapshots. Stale snapshots hide counts. The page never shows donor records.
+- [ ] Open password assistance and confirm its message reflects the configured mail status.
+- [ ] Sign in with report access and open Release forecast. Without approved history it shows an insufficient-data state with no estimates.
+- [ ] Open the forecast as a role without reports access. The API returns 403 and the workspace shows access denied.
+- [ ] Verify old demo scripts return 404. The public home has no role selector.
 
 ## 7. Responsive, accessibility and browser checks
 
-Test both versions. Record the browser and device used; automated DOM tests do not render pixels or establish accessibility conformance.
+Test the public pages and signed-in workspace. Record the browser and device used; automated DOM tests do not render pixels or establish accessibility conformance.
 
 - [ ] Review widths 360px, 768px, 1024px and 1440px. Expected: readable content, reachable navigation and controls, mobile record cards in the connected workspace, and no page-wide overflow hiding actions.
 - [ ] Check 200% browser zoom and a long fictional name/reference. Expected: wrapping and reachable controls.
@@ -225,7 +210,7 @@ Run all frontend tests:
 npm.cmd test
 ```
 
-Expected current baseline: **51 passing tests**, zero failures and zero skipped tests. These cover the demo model/workflow, selected contrast pairs, connected DOM workflows, API-client behavior, workspace views and asset references. The connected DOM scenario simulates HTTP responses; it does not prove a live browser-to-database workflow. Use the manual connected checklist and backend HTTP suite for that boundary.
+Run the frontend suite and check for failures or skipped tests. It covers contrast pairs, connected DOM workflows, API behavior, workspace views, forecasts and asset references. The connected DOM scenario simulates HTTP responses; it does not prove a live browser-to-database workflow. Use the manual connected checklist and backend HTTP suite for that boundary.
 
 Syntax-only checks:
 
@@ -243,7 +228,7 @@ The new cross-platform entry also supports `npm.cmd run test:backend`, or `npm.c
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\backend.ps1" -Action test
 ```
 
-Expected recorded connected baseline: **63 passing tests with 557 assertions**; test counts may change as features are added. Check the actual run's result rather than assuming this baseline proves a fresh pass.
+Run the backend suite and check the reported result, including the forecasts and public asset paths. Check the actual run's result rather than assuming this baseline proves a fresh pass.
 
 The suite covers real authentication and authorization, validation, persistence, idempotency, stale corrections, transactional audit behavior, safe errors, asset delivery and an actual HTTP session/CSRF flow. It uses isolated SQLite data, not the manually populated development records. It does not establish MySQL compatibility.
 
@@ -257,7 +242,7 @@ The Windows HTTP test must be able to stop its own temporary process tree. A res
 | Running scripts is disabled | Use the process-scoped `powershell -NoProfile -ExecutionPolicy Bypass -File ...` commands above. |
 | Browser cannot connect | Leave the server terminal open and check startup output. Verify port 8000. |
 | Port 8000 is occupied | If your existing project server is running, use it. Otherwise identify the owner; stop only a server you own before restarting. |
-| Login does not work | Create a local account with `-Action user`; demo roles are not credentials. Use the same hostname and port throughout. |
+| Login does not work | Create a local account with `-Action user`; use the credentials for that account. Use the same hostname and port throughout. |
 | PHP version error | The script prefers `.tools/php84/php.exe` and otherwise needs PHP 8.3+. XAMPP PHP 8.2 cannot run this Laravel backend. |
 | Missing vendor/autoload.php | Install the locked backend dependencies using the portable runtime instructions in `backend/README.md`. |
 | Missing tables/key | Complete local setup, then retry. Preserve existing development data. |
@@ -275,7 +260,7 @@ Copy this block into your own run notes. Mark unavailable cases **blocked** or *
 Date/time:
 Tester:
 Browser/version/device:
-Version tested: connected / demo / both
+Pages tested:
 Role(s):
 Fictional run label:
 Frontend automated result:
