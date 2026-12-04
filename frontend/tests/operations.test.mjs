@@ -110,6 +110,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   catalog[0].active = false; click('[data-command="account"]'); click('[data-command="refresh-session"]'); await waitFor(() => document.querySelector('[data-op="clinical-edit"]') && !document.querySelector('#record-dialog').open);
   click('[data-op="clinical-edit"]'); assert.equal(document.querySelector('#record-dialog').open, false); assert.match(document.querySelector('#toast-message').textContent, /retired result fields/);
   await go('alerts'); click('[data-op="acknowledge"]'); await waitFor(() => document.querySelector('#stock-alert-notice').hidden); assert.equal(alertUnread, 0);
+  assert.deepEqual(writes.find(write => write.route.endsWith('/acknowledge')).body, { condition: 'low_stock' });
   await go('backups'); click('[data-op="backup-new"]'); fill('reason', 'Fictional recovery rehearsal'); await submit(); assert.equal(backups.length, 0); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   click('[data-op="backup-restore"]'); document.querySelector('[name="isolated_copy_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.deepEqual(writes.at(-1).body, { isolated_copy_confirmed: true });
