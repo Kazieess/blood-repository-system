@@ -1,8 +1,8 @@
 # Frontend verification
 
-Review date: 18 November 2026.
+The connected public portal and authenticated workspace are the current testing targets. Use [the local testing guide](TESTING.md) and [the chapter acceptance worksheet](../docs/PILOT-ACCEPTANCE.md). The worksheet records the December technical rehearsal and outstanding chapter review.
 
-## Connected improvement checks
+## Historical connected improvement checks (18 November 2026)
 
 - 59 backend tests pass with 510 assertions, including the real-HTTP session/CSRF flow, assigned access, donation counts, controlled stock/expiry, recipient alerts, restricted encrypted clinical history and actual SQLite recovery/tamper checks.
 - 45 frontend tests pass. The new connected operations scenario covers review-before-write, uncertain retries, unsaved entries, Philippine time conversion, stock verification, assignment grants, catalog/results, independent review, alert acknowledgement, isolated restore confirmation and clearing on sign-out.
@@ -28,11 +28,11 @@ Happy DOM 21.0.4 is now a locked root development dependency installed with `npm
 
 DOM tests do not render pixels. A visual browser review at 360px, 768px, 1024px and 1440px, 200% zoom, keyboard-only operation, dialog focus restoration, screen-reader announcements, touch use and slow connections remains necessary. CSS provides responsive behavior; that is not equivalent to evidence from each target device. Do not claim a pixel-perfect or formally accessibility-certified result.
 
-Suggested review: public hero and navigation; locator normal/stale/unavailable; demo sign-in; all permitted staff routes; donor/stock dialogs; wide-table scrolling; mobile More navigation; report CSV download; browser back/forward; missing records; native invalid-field feedback; reduced motion. For the connected workspace, review mobile record cards, two-step dialogs, conflict choices, discard confirmation, account access refresh and long names/references.
+Suggested review: public hero and navigation; published, stale and unavailable stock; staff sign-in; all permitted staff routes; donor/stock dialogs; wide-table scrolling; mobile More navigation; report CSV download; browser back/forward; missing records; native invalid-field feedback; reduced motion. For the connected workspace, review mobile record cards, two-step dialogs, conflict choices, discard confirmation, account access refresh and long names/references.
 
 ## Intentional limits
 
-The static `index.html` remains a fictional demo whose records reset on reload. The separate Laravel `/workspace` entry uses real cookie authentication, server authorization, persisted donor profiles and restricted audit access. Its frontend scope is documented in `PHASE-2.md`. Recorded clinical information, inventory, shortage jobs and local SQLite isolated recovery are now connected as described in IMPROVEMENTS.md. Explicit public snapshots and aggregate reports are connected. External SMS, production publication approval and production recovery remain separate work. Passing DOM tests does not establish production readiness.
+The public landing page links to published availability and the authenticated staff workspace. The fictional demo was retired on 2 December 2026. Recorded clinical information, inventory, shortage jobs and local SQLite isolated recovery are now connected as described in IMPROVEMENTS.md. Explicit public snapshots and aggregate reports are connected. External SMS, production publication approval and production recovery remain separate work. Passing DOM tests does not establish production readiness.
 
 ## Backend foundation verification
 

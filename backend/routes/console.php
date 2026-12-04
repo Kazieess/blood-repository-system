@@ -14,9 +14,19 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('stock:evaluate', function (): void {
-    app(StockEvaluator::class)->evaluate();
+Artisan::command('stock:evaluate', function (): int {
+    try {
+        app(StockEvaluator::class)->evaluate();
+    } catch (Throwable) {
+        Cache::forget('repository.stock_reconciled_at');
+        $this->error('Stock reconciliation failed. Check database availability and run stock:evaluate again.');
+
+        return 1;
+    }
+    Cache::put('repository.stock_reconciled_at', time(), 600);
     $this->info('Stock conditions reconciled.');
+
+    return 0;
 })->purpose('Reconcile configured stock alerts, including time-driven expiry');
 
 Artisan::command('repository:scheduler-heartbeat', function (): void {

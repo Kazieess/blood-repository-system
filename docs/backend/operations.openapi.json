@@ -2628,6 +2628,212 @@
           }
         }
       }
+    },
+    "/api/v1/forecasts/releases": {
+      "get": {
+        "summary": "Read the saved seven-day recorded release forecast",
+        "description": "Requires reports.read. Reads a private aggregate artifact without running training.",
+        "responses": {
+          "200": {
+            "description": "Current release forecast or availability status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "status",
+                            "scope",
+                            "generated_at",
+                            "coverage_start",
+                            "cutoff_date",
+                            "model",
+                            "evaluation",
+                            "history",
+                            "forecast"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ready"
+                              ]
+                            },
+                            "scope": {
+                              "type": "object",
+                              "required": [
+                                "blood_type",
+                                "component",
+                                "location"
+                              ],
+                              "properties": {
+                                "blood_type": {
+                                  "type": "string"
+                                },
+                                "component": {
+                                  "type": "string"
+                                },
+                                "location": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "generated_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "coverage_start": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "cutoff_date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "model": {
+                              "type": "object",
+                              "required": [
+                                "name",
+                                "version"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "evaluation": {
+                              "type": "object",
+                              "required": [
+                                "model_mae",
+                                "baseline_mae",
+                                "validation_from",
+                                "validation_to",
+                                "selected_method"
+                              ],
+                              "properties": {
+                                "model_mae": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "baseline_mae": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "validation_from": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "validation_to": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "selected_method": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ridge",
+                                    "baseline"
+                                  ]
+                                }
+                              }
+                            },
+                            "history": {
+                              "type": "array",
+                              "minItems": 28,
+                              "maxItems": 28,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "date",
+                                  "units"
+                                ],
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "units": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              }
+                            },
+                            "forecast": {
+                              "type": "array",
+                              "minItems": 7,
+                              "maxItems": 7,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "date",
+                                  "units"
+                                ],
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "units": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "status",
+                            "message"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "insufficient_data",
+                                "stale",
+                                "unavailable"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
     }
   },
   "components": {
