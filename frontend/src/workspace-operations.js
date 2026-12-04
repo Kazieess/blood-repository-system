@@ -148,7 +148,13 @@ export class WorkspaceOperations {
     if (this.context.dialog.querySelector('[aria-busy="true"]')) return;
     if (op === 'close') { this.requestClose(); return; }
     if (op === 'discard') { this.context.dialog.close(); return; }
-    if (op === 'keep') { this.context.dialog.querySelector('.ops-discard').hidden = true; this.context.dialog.querySelector('input,select,textarea')?.focus(); return; }
+    if (op === 'keep') {
+      const form = this.context.dialog.querySelector('.operation-form');
+      form.querySelector('.ops-discard').hidden = true;
+      const target = form.dataset.stage === 'review' ? '.ops-review h3' : '.ops-fields input:not([type="hidden"]), .ops-fields select, .ops-fields textarea';
+      form.querySelector(target)?.focus();
+      return;
+    }
     if (op === 'back') { this.entryStep(this.context.dialog.querySelector('form')); return; }
     if (op === 'reconcile' || op === 'acknowledge') {
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
@@ -173,7 +179,7 @@ export class WorkspaceOperations {
     }
     if (op === 'publication-new') {
       if (!state.data.locations.length) { this.context.toast('Register inventory before preparing a publication.'); return; }
-      this.open('Publish availability', view.select('location', 'Exact storage location', state.data.locations.map(value => [value, value])) + view.input('public_label', 'Approved public location label', '', 'text', 'required minlength="2" maxlength="100"') + view.input('valid_minutes', 'Maximum validity (minutes)', '', 'number', 'required min="1" max="1440"') + view.checkbox('confirmed', 'I approve public disclosure of this location label, component labels and aggregate counts.', false, 'required') + view.reason(), { kind: 'publication', state }, trigger); return;
+      this.open('Publish availability', view.select('location', 'Exact storage location', state.data.locations.map(value => [value, value])) + view.input('public_label', 'Approved public location label', '', 'text', 'required minlength="2" maxlength="100"') + view.input('public_phone', 'Public facility phone (optional)', '', 'tel', 'maxlength="32"') + view.input('public_hours', 'Public opening hours in Philippine time (optional)', '', 'text', 'maxlength="150"') + view.input('valid_minutes', 'Maximum validity (minutes)', '', 'number', 'required min="1" max="1440"') + view.checkbox('confirmed', 'I approve public disclosure of the facility label, any phone number and hours entered, component labels, and aggregate counts.', false, 'required') + view.reason(), { kind: 'publication', state }, trigger); return;
     }
     if (op === 'publication-withdraw') { this.open('Withdraw public snapshot', view.notice('The latest snapshot will become unavailable. Older snapshots are not republished.') + view.reason(), { kind: 'withdraw', item, state }, trigger); return; }
     if (op === 'staff-new' || op === 'staff-edit') {
@@ -281,7 +287,8 @@ export class WorkspaceOperations {
     return ['/backups', 'POST'];
   }
   async submit(form) {
-    const button = form.querySelector('[type="submit"]'); if (button.disabled || !this.formState || !form.reportValidity()) return;
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled || !this.formState || !form.querySelector('.ops-discard').hidden || !form.reportValidity()) return;
     const region = form.querySelector('.form-error'); region.textContent = '';
     const body = this.body(form);
     if (form.dataset.stage === 'entry') {

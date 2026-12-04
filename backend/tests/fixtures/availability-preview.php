@@ -28,5 +28,6 @@ DB::transaction(function (): void {
         $rows[] = ['blood_type' => $type, 'component' => $component, 'location' => 'Fictional QA facility', 'units' => $units];
     }
     AvailabilitySnapshot::create(['published_by' => $staff->id, 'published_at' => now(), 'valid_until' => now()->addHours(2),
-        'request_hash' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR)), 'payload' => $rows]);
+        'request_hash' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR)), 'payload' => $rows,
+        'facility_contact' => ['label' => 'Fictional QA facility', 'phone' => null, 'hours' => 'Mon-Fri 09:00-16:00 (fictional)']]);
 });

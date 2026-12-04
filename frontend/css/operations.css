@@ -30,3 +30,11 @@
   .connected-workspace .ops-actions > .button { flex: 1 1 150px; }
   .connected-workspace .operation-form .dialog-actions { flex-wrap: wrap; }
 }
+
+.inventory-filters summary { cursor: pointer; min-height: 44px; padding: .85rem var(--panel-padding); font-weight: 600; }
+.inventory-filters[open] summary { border-bottom: 1px solid var(--border); }
+.inventory-filters summary:focus-visible { outline-offset: -4px; }
+@media (max-width: 639px) {
+  .connected-workspace .workspace-name { flex: 1 1 8rem; }
+  .connected-workspace .workspace-name .divider { display: inline; margin-inline: .2rem; }
+}

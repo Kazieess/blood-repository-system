@@ -70,3 +70,7 @@ Display the safe message and `X-Request-ID` when available. Avoid logging creden
 `stale` and `unavailable` also return a status and message without predictions. A `ready` result includes `scope` (blood type, component, location), `generated_at`, `cutoff_date`, coverage start, model name/version, evaluation dates, both MAEs, selected method, 28 observed daily counts in `history`, and seven `forecast` values. Each daily row includes `date` and `units`. The [forecast guide](ML-GUIDE.md) explains verified data preparation and the offline training command.
 
 The repository uses its own application API. Training and forecasts need no external service or API key. Password reset delivery and any SMS provider configuration remain separate from this integration.
+
+## Public facility contact
+
+Staff with `availability.publish` can include optional `public_phone` and `public_hours` fields when reviewing and confirming a publication. Use a facility line approved for public display and give hours in Philippine time. The public availability response includes `facility_contact` with the approved label, phone and hours, or null. Contacts expire with the publication, including when stock changes or staff withdraw it. Existing publications work without contact details. Apply the new migration before publishing.

@@ -2004,7 +2004,7 @@
     "/api/v1/public/availability": {
       "get": {
         "summary": "Read approved public stock snapshot",
-        "description": "No authentication. 60 requests/minute. Stale, withdrawn or missing snapshots return no counts; count labels and timestamps only. Browser writes require X-XSRF-TOKEN. Errors omit secrets and private values.",
+        "description": "Public, limited to 60 requests/minute. Approved contact details appear only during the validity of the current publication. Stale, withdrawn and missing snapshots return empty counts and null contact.",
         "responses": {
           "200": {
             "description": "Confirmed result",
@@ -3209,6 +3209,18 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 3
+          },
+          "public_phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "Approved public facility telephone with 7 to 15 digits."
+          },
+          "public_hours": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 150,
+            "description": "Approved public opening hours in Philippine time."
           }
         },
         "required": [
@@ -3430,6 +3442,28 @@
           },
           "message": {
             "type": "string"
+          },
+          "facility_contact": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              },
+              "hours": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "label",
+              "phone",
+              "hours"
+            ]
           }
         },
         "required": [
