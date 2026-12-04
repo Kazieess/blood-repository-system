@@ -85,8 +85,16 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   click('[data-op="donation-new"]'); fill('reference', 'QA-UNSAVED'); click('#record-dialog [data-op="close"]');
   assert.equal(document.querySelector('.ops-discard').hidden, false); click('[data-op="keep"]'); assert.equal(document.querySelector('[name="reference"]').value, 'QA-UNSAVED');
   click('#record-dialog [data-op="close"]'); click('[data-op="discard"]'); await waitFor(() => !document.querySelector('#record-dialog').open);
-  await go('inventory'); click('[data-op="unit-new"]'); fill('reference', 'QA-BAG-001'); fill('component', 'Fictional component'); fill('location', 'Fictional store'); fill('collected_at', '2026-11-01T10:00'); fill('expires_at', '2026-11-20T10:00'); fill('reason', 'Fictional source record');
-  await submit(); assert.equal(units.length, 0); await submit(); await waitFor(() => document.querySelector('[data-op="unit-action"]'));
+  await go('inventory'); assert.match(document.querySelector('main h1').textContent, /Blood inventory/);
+  assert.match(document.querySelector('main').textContent, /across all inventory: 0.*linked to a completed donation/);
+  click('[data-op="unit-new"]'); fill('reference', 'QA-BAG-001'); fill('component', 'Fictional component'); fill('location', 'Fictional store'); fill('collected_at', '2026-11-01T10:00'); fill('expires_at', '2026-11-20T10:00'); fill('reason', 'Fictional source record');
+  await submit(); assert.equal(units.length, 0);
+  click('#record-dialog [data-op="close"]'); await submit();
+  assert.equal(units.length, 0, 'discard decision must not submit a reviewed unit');
+  click('[data-op="keep"]');
+  assert.equal(document.activeElement, document.querySelector('.ops-review h3'));
+  assert.equal(document.querySelector('[name="reference"]').value, 'QA-BAG-001');
+  await submit(); await waitFor(() => document.querySelector('[data-op="unit-action"]'));
   assert.equal(units[0].collected_at, '2026-11-01T02:00:00.000Z');
   click('[data-op="unit-action"]'); document.querySelector('[name="verification_confirmed"]').checked = true; fill('reason', 'Authorized verification recorded'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
   await go(`assignments/${donorId}`); click('[data-op="assignment-new"]'); fill('user_id', '12'); document.querySelector('[name="grant_laboratory_read"]').checked = true; fill('reason', 'Assigned by Red Cross administrator'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);

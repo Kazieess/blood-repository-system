@@ -16,3 +16,11 @@ test('operations lists have semantic mobile cards as well as desktop records', (
   const html = view.records(['Reference', 'State'], [['QA-001', 'Spoiled']], 'Fictional units');
   assert.ok(html.includes('<table>')); assert.ok(html.includes('ops-cards')); assert.ok(html.includes('<dt>State</dt>')); assert.ok(html.includes('Spoiled'));
 });
+
+test('inventory keeps filters reachable and expands them when the URL filters the list', () => {
+  const data = { data: [], available_total: 2, meta: { current_page: 1, last_page: 1, total: 0 } };
+  const render = query => view.inventory({ data, params: new URLSearchParams(query) }, true);
+  assert.match(render('page=2'), /<details class="inventory-filters"><summary>Filter inventory/);
+  assert.match(render('status=pending&location=QA'), /<details class="inventory-filters" open><summary>Filter inventory \(2 active\)/);
+  assert.match(render('status=pending'), /value="pending" selected/);
+});

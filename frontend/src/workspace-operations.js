@@ -148,7 +148,13 @@ export class WorkspaceOperations {
     if (this.context.dialog.querySelector('[aria-busy="true"]')) return;
     if (op === 'close') { this.requestClose(); return; }
     if (op === 'discard') { this.context.dialog.close(); return; }
-    if (op === 'keep') { this.context.dialog.querySelector('.ops-discard').hidden = true; this.context.dialog.querySelector('input,select,textarea')?.focus(); return; }
+    if (op === 'keep') {
+      const form = this.context.dialog.querySelector('.operation-form');
+      form.querySelector('.ops-discard').hidden = true;
+      const target = form.dataset.stage === 'review' ? '.ops-review h3' : '.ops-fields input:not([type="hidden"]), .ops-fields select, .ops-fields textarea';
+      form.querySelector(target)?.focus();
+      return;
+    }
     if (op === 'back') { this.entryStep(this.context.dialog.querySelector('form')); return; }
     if (op === 'reconcile' || op === 'acknowledge') {
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
@@ -281,7 +287,8 @@ export class WorkspaceOperations {
     return ['/backups', 'POST'];
   }
   async submit(form) {
-    const button = form.querySelector('[type="submit"]'); if (button.disabled || !this.formState || !form.reportValidity()) return;
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled || !this.formState || !form.querySelector('.ops-discard').hidden || !form.reportValidity()) return;
     const region = form.querySelector('.form-error'); region.textContent = '';
     const body = this.body(form);
     if (form.dataset.stage === 'entry') {

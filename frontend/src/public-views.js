@@ -33,7 +33,7 @@ export function availabilityView(result) {
   return `<section class="stock-panel${current ? ' stock-panel-current' : ''}" aria-labelledby="publication-heading">
       <div class="stock-message">
         <span class="stock-symbol">${icon(error ? 'info' : current ? 'drop' : 'clock')}</span>
-        <h2 id="publication-heading">${title}</h2><p>${details}</p>${published}
+        <h2 id="publication-heading">${title}</h2><p>${details}</p>${published}${current ? `<p class="publication-time">Valid until ${e(timestamp(result.valid_until))}</p>` : ''}
         <button class="button secondary" id="refresh-availability">${error ? 'Try again' : 'Refresh availability'}</button>
       </div>
       ${current ? '' : '<img class="stock-art" src="/assets/images/repository-drop.png" width="960" height="640" alt="">'}

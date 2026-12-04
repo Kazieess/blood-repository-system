@@ -2,10 +2,19 @@ import { request } from './api.js';
 import { availabilityView } from './public-views.js';
 const main = document.querySelector('#publication');
 let controller; let timer; let expiryTimer;
+let rendered = '';
 function display(result) {
-  const restoreFocus = document.activeElement?.id === 'refresh-availability';
-  main.innerHTML = availabilityView(result);
-  if (restoreFocus) main.querySelector('#refresh-availability')?.focus({ preventScroll: true });
+  const next = availabilityView(result);
+  if (next === rendered) return;
+  const focused = document.activeElement;
+  const restoreFocus = main.contains(focused);
+  const wasContact = focused?.matches('.facility-contact a');
+  main.innerHTML = next;
+  rendered = next;
+  if (restoreFocus) {
+    const target = (wasContact && main.querySelector('.facility-contact a')) || main.querySelector('#refresh-availability');
+    target?.focus({ preventScroll: true });
+  }
 }
 async function refresh() {
   controller?.abort(); controller = new AbortController(); const current = controller;
@@ -26,6 +35,6 @@ async function refresh() {
 }
 main.addEventListener('click', event => { if (event.target.closest('#refresh-availability')) refresh(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); controller?.abort(); } else refresh(); });
-window.addEventListener('pagehide', () => { controller?.abort(); clearTimeout(timer); clearTimeout(expiryTimer); main.textContent = 'Checking published availability…'; });
+window.addEventListener('pagehide', () => { controller?.abort(); clearTimeout(timer); clearTimeout(expiryTimer); rendered = ''; main.textContent = 'Checking published availability…'; });
 window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 refresh();

@@ -61,8 +61,9 @@ test('public counts still expire while a refresh response is pending', async () 
   const nativeTimeout = globalThis.setTimeout; const nativeClear = globalThis.clearTimeout; const expiryToken = {};
   globalThis.setTimeout = (callback, delay, ...args) => delay > 60000 ? (expire = callback, expiryToken) : nativeTimeout(callback, delay, ...args);
   globalThis.clearTimeout = token => { if (token === expiryToken) expire = null; else nativeClear(token); };
+  const now = Date.now();
   globalThis.fetch = async () => {
-    if (++calls === 1) return response({ state: 'available', data: [{ blood_type: 'O+', component: 'QA component', location: 'QA center', units: 77 }], published_at: new Date().toISOString(), valid_until: new Date(Date.now() + 3600000).toISOString() });
+    if (++calls <= 2) return response({ state: 'available', facility_contact: {label: 'QA', phone: '+12025550100'}, data: [{ blood_type: 'O+', component: 'QA component', location: 'QA center', units: 77 }], published_at: new Date(now).toISOString(), valid_until: new Date(now + 3600000).toISOString() });
     return new Promise(done => { resolve = done; });
   };
   const waitFor = async predicate => { for (let i = 0; i < 100; i++) { if (predicate()) return; await new Promise(done => setTimeout(done, 5)); } assert.ok(predicate()); };
@@ -72,10 +73,18 @@ test('public counts still expire while a refresh response is pending', async () 
     await waitFor(() => browser.document.querySelector('.availability-grid'));
     browser.dispatchEvent(new browser.Event('pageshow'));
     assert.equal(calls, 1, 'initial pageshow must not restart the completed first request');
+    const contact = browser.document.querySelector('.facility-contact a');
+    contact.focus();
+    browser.document.querySelector('#refresh-availability').click();
+    await waitFor(() => calls === 2 && !browser.document.querySelector('#publication').hasAttribute('aria-busy'));
+    assert.equal(browser.document.activeElement, contact, 'an unchanged refresh preserves the focused link');
+    assert.match(browser.document.querySelector('#publication').textContent, /Valid until.*PHT/);
     browser.document.querySelector('#refresh-availability').click();
     await waitFor(() => resolve);
     assert.equal(typeof expire, 'function', 'refresh must retain the existing expiry timer');
     expire();
+    assert.equal(browser.document.querySelector('.facility-contact'), null);
+    assert.equal(browser.document.activeElement, browser.document.querySelector('#refresh-availability'));
     assert.equal(browser.document.querySelector('.availability-grid'), null);
     assert.match(browser.document.querySelector('#main').textContent, /needs an update/);
     resolve(response({ state: 'unavailable', data: [] }));
