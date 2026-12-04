@@ -31,6 +31,8 @@
         <env name="DB_CONNECTION" value="mysql" force="true"/>
         <env name="DB_DATABASE" value="blood_repository_ci" force="true"/>
         <env name="DB_URL" value="" force="true"/>
+        <env name="REPOSITORY_BACKUP_AT" value="" force="true"/>
+        <env name="REPOSITORY_PASSWORD_RESET_EMAIL" value="false" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

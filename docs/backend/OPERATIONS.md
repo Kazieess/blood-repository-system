@@ -108,3 +108,14 @@ The MySQL CI job uses a disposable blood_repository_ci service database. Explici
 The deployment check prints pass/fail labels only for environment, debug, HTTPS URL, session cookie settings, key presence, MySQL selection, writable directories, connectivity, migrations and recent scheduler heartbeat. Scheduler heartbeat runs every minute alongside stock evaluation. No hosting/mail provider has been selected. Hosting/TLS verification, production recovery/offsite retention, browser/device/accessibility acceptance and load testing remain pending. Follow [Laravel deployment guidance](https://laravel.com/framework/docs/13.x/deployment) when an approved host is selected. Do not configure a production database as a disposable test target.
 
 Verified on 18 November 2026: [GitHub Actions run 44144278513](https://github.com/Kazieess/blood-repository-system/actions/runs/44144278513) passed frontend checks on Windows/Linux (45 tests each), SQLite backend checks (59 tests, 510 assertions) and isolated MySQL 8.4.13 checks (55 tests, 444 assertions). SQLite-specific backup and HTTP tests run in the SQLite job. This is automated compatibility evidence, not production recovery or browser acceptance.
+
+### Isolated Windows recovery-mail check
+
+Install the official [Mailpit v1.34.1 Windows amd64 release](https://github.com/axllent/mailpit/releases/tag/v1.34.1) under `.tools/mailpit-1.34.1/mailpit.exe` after comparing the ZIP SHA-256 with the published asset digest. From the project root run:
+
+```powershell
+Push-Location backend
+try { & '..\.tools\php84\php.exe' vendor/bin/phpunit -c phpunit.xml tests/LocalRecoveryMailTest.php } finally { Pop-Location }
+```
+
+This optional test starts and stops a loopback inbox with a temporary message database, delivers a fictional account reset email over SMTP and consumes the link once. The ordinary workspace keeps its own mail settings. On the local development installation the approved daily SQLite snapshot time is 18:00 PHT. Keep the scheduler running and the computer awake at that time. Check the private backup run history for completion.
