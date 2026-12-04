@@ -89,6 +89,10 @@ class StaffSecurityTest extends TestCase
         $user = $this->staff();
         $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
         $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertStatus(503);
+        config(['repository.password_reset_email' => true, 'mail.default' => 'custom', 'mail.mailers.custom' => ['transport' => 'log']]);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertStatus(503);
+        $this->assertDatabaseCount('password_reset_tokens', 0);
         Notification::fake();
         config(['repository.password_reset_email' => true, 'mail.default' => 'smtp']);
         $known = $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertOk()->json();

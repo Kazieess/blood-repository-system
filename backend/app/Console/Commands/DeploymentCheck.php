@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\RepositoryConfiguration;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -9,19 +10,23 @@ use Illuminate\Support\Facades\Schema;
 
 class DeploymentCheck extends Command
 {
-    protected $signature = 'repository:deployment-check';
+    protected $signature = 'repository:deployment-check {--local : Check local operations instead of production settings}';
 
     protected $description = 'Read-only deployment configuration checks; never prints configuration values or secrets';
 
     public function handle(): int
     {
-        $checks = [
+        $checks = $this->option('local') ? [
+            'Local environment selected' => app()->environment('local'),
+        ] : [
             'Production environment selected' => app()->environment('production'),
             'Debug output disabled' => ! config('app.debug'),
             'HTTPS application URL' => str_starts_with((string) config('app.url'), 'https://'),
             'Secure HTTP-only session cookies' => config('session.secure') && config('session.http_only'),
-            'Application key configured' => filled(config('app.key')),
             'Intended MySQL connection selected' => config('database.default') === 'mysql',
+        ];
+        $checks += [
+            'Application key configured' => filled(config('app.key')),
             'Storage and bootstrap cache writable' => is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')),
         ];
         try {
@@ -38,6 +43,16 @@ class DeploymentCheck extends Command
             $checks['Scheduler heartbeat within five minutes'] = is_numeric($last) && time() - (int) $last >= 0 && time() - (int) $last <= 300;
         } catch (\Throwable) {
             $checks['Scheduler heartbeat within five minutes'] = false;
+        }
+        if (config('repository.password_reset_email')) {
+            $checks['Recovery email uses a direct SMTP transport'] = RepositoryConfiguration::recoveryEnabled();
+        } else {
+            $this->line('Recovery email is disabled. Staff can request administrator assistance.');
+        }
+        if (config('repository.backup_at') !== null) {
+            $checks['Backup schedule uses SQLite and a valid Philippine time'] = RepositoryConfiguration::backupTime() !== null;
+        } else {
+            $this->line('Daily local snapshots are disabled. Set REPOSITORY_BACKUP_AT after the schedule is approved.');
         }
         $this->table(['Configuration check', 'Result'], collect($checks)->map(fn ($pass, $name) => [$name, $pass ? 'PASS' : 'NOT READY'])->values()->all());
         $this->line('Configuration checks only. Hosting, TLS, MySQL recovery, offsite storage, mail delivery, load and browser acceptance require separate evidence.');

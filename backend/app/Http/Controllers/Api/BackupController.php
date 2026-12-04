@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\RepositoryConfiguration;
 use App\Actions\BackupStore;
 use App\Http\Controllers\Controller;
 use App\Models\BackupRun;
@@ -17,7 +18,7 @@ class BackupController extends Controller
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
         $runs = BackupRun::orderByDesc('created_at')->paginate(10, ['id', 'status', 'bytes', 'error_code', 'created_at', 'completed_at', 'verified_at', 'restore_copy']);
 
-        return response()->json(['data' => $runs->items(), 'meta' => ['total' => $runs->total(), 'current_page' => $runs->currentPage(), 'last_page' => $runs->lastPage()], 'adapter' => DB::connection()->getDriverName(), 'supported' => DB::connection()->getDriverName() === 'sqlite', 'schedule_pht' => config('repository.backup_at'), 'max_snapshot_bytes' => config('repository.backup_max_bytes')]);
+        return response()->json(['data' => $runs->items(), 'meta' => ['total' => $runs->total(), 'current_page' => $runs->currentPage(), 'last_page' => $runs->lastPage()], 'adapter' => DB::connection()->getDriverName(), 'supported' => DB::connection()->getDriverName() === 'sqlite', 'schedule_pht' => RepositoryConfiguration::backupTime(), 'max_snapshot_bytes' => config('repository.backup_max_bytes')]);
     }
 
     public function store(Request $request, BackupStore $store): JsonResponse

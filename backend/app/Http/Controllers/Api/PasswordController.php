@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\RepositoryConfiguration;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -23,18 +24,13 @@ class PasswordController extends Controller
 
     public function status(): JsonResponse
     {
-        return response()->json(['email_recovery_enabled' => $this->enabled()]);
-    }
-
-    private function enabled(): bool
-    {
-        return (bool) config('repository.password_reset_email') && ! in_array(config('mail.default'), ['log', 'array', 'failover'], true);
+        return response()->json(['email_recovery_enabled' => RepositoryConfiguration::recoveryEnabled()]);
     }
 
     public function forgot(Request $request): JsonResponse
     {
         $input = $request->validate(['email' => ['required', 'email', 'max:255']]);
-        abort_unless($this->enabled(), 503);
+        abort_unless(RepositoryConfiguration::recoveryEnabled(), 503);
         Password::sendResetLink(['email' => strtolower($input['email']), 'active' => true]);
 
         return response()->json(['message' => 'If an active account matches, a reset link will be sent. Check your inbox or contact your administrator.']);

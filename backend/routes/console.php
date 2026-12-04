@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\RepositoryConfiguration;
 use App\Actions\BackupStore;
 use App\Actions\StockEvaluator;
 use App\Models\BackupRun;
@@ -51,7 +52,7 @@ Artisan::command('repository:restore-copy {backup}', function (): int {
     }
 })->purpose('Restore and verify a new isolated copy without replacing the running database');
 
-$backupAt = config('repository.backup_at');
-if (is_string($backupAt) && preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $backupAt)) {
+$backupAt = RepositoryConfiguration::backupTime();
+if ($backupAt !== null) {
     Schedule::command('repository:backup')->dailyAt($backupAt)->timezone('Asia/Manila')->withoutOverlapping();
 }
