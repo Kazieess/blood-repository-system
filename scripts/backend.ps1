@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('setup', 'serve', 'test', 'user', 'schedule', 'check')][string]$Action = 'serve',
+    [ValidateSet('setup', 'serve', 'test', 'user', 'schedule', 'check', 'recover')][string]$Action = 'serve',
     [ValidateRange(1, 65535)][int]$Port = 8000
 )
 $ErrorActionPreference = 'Stop'
@@ -51,6 +51,7 @@ try {
         'check' { & $runtimePath artisan repository:deployment-check --local; if ($LASTEXITCODE) { throw 'Review the configuration checks above.' } }
         'schedule' { & $runtimePath artisan schedule:work --no-interaction }
         'test' { & $runtimePath artisan test; if ($LASTEXITCODE) { throw 'Backend tests failed.' } }
+        'recover' { & $runtimePath artisan app:recover-staff-password; if ($LASTEXITCODE) { throw 'Assisted account recovery did not complete.' } }
         'user' { & $runtimePath artisan app:create-user; if ($LASTEXITCODE) { throw 'Account creation failed.' } }
     }
 } finally { Pop-Location }
