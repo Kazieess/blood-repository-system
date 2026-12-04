@@ -16,6 +16,10 @@ Keep the terminal open and visit **http://127.0.0.1:8000/workspace**. Stop with 
 
 First-time dependency installation, database setup, and account creation are still required on a new checkout; follow the next section. See the [testing guide](frontend/TESTING.md), [API integration guide](docs/API-GUIDE.md), [release forecasting guide](docs/ML-GUIDE.md), and [final project proposal](docs/FINAL-PROJECT-PROPOSAL.md).
 
+## Try the temporary settings
+
+Run `npm.cmd run practice:settings` for a separate local staff workspace with a practice stock alert, an optional laboratory field, and a seven-day forecast from synthetic releases. The command prompts for a practice password. Use the [rehearsal instructions](docs/backend/OPERATIONS.md#temporary-settings-rehearsal) for sign-in and verification.
+
 ## Reproduce the development environment
 
 Private repository: https://github.com/Kazieess/blood-repository-system. Authorized collaborators can clone it with:

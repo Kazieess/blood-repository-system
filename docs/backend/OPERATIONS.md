@@ -119,3 +119,9 @@ try { & '..\.tools\php84\php.exe' vendor/bin/phpunit -c phpunit.xml tests/LocalR
 ```
 
 This optional test starts and stops a loopback inbox with a temporary message database, delivers a fictional account reset email over SMTP and consumes the link once. The ordinary workspace keeps its own mail settings. On the local development installation the approved daily SQLite snapshot time is 18:00 PHT. Keep the scheduler running and the computer awake at that time. Check the private backup run history for completion.
+
+## Temporary settings rehearsal
+
+Run `npm.cmd run practice:settings` from the project root. Choose a password for the practice operator and open http://127.0.0.1:8012/workspace in a private browser window. Sign in with `practice@example.test`. Leave the terminal open during the rehearsal and stop it with Ctrl+C. Each launch uses a new temporary SQLite database, application key and private storage directory. Use fictional inputs only.
+
+Open Stock rules and Stock alerts to inspect the O+ practice scope, threshold of two units and the operator's out-of-stock alert. Open Laboratory catalog to inspect the optional Practice worksheet reference text field. Open Release forecast to inspect a seven-day forecast trained on synthetic history. These values exercise the software. Clinical decisions, procurement and public stock publication require approved inputs. Hosting for the rehearsal is loopback, alerts use the staff workspace, and external message delivery is disabled. The separate local SMTP check above verifies mail capture. To check the rehearsal automatically, run `npm.cmd run practice:settings -- --check`.
