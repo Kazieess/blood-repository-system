@@ -158,8 +158,13 @@ export class WorkspaceOperations {
     if (op === 'back') { this.entryStep(this.context.dialog.querySelector('form')); return; }
     if (op === 'reconcile' || op === 'acknowledge') {
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
-      try { await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body: {} }); this.stopAlerts(); await this.context.refresh(); this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.'); }
-      finally { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
+      const body = op === 'acknowledge' ? { condition: this.record(trigger.dataset.id).condition } : {};
+      try { await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body }); this.stopAlerts(); await this.context.refresh(); this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.'); }
+      catch (error) {
+        if (op !== 'acknowledge' || error.status !== 409) throw error;
+        await this.context.refresh();
+        this.context.toast('The alert changed. Review its current condition.');
+      } finally { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
       return;
     }
     if (!this.state) return;

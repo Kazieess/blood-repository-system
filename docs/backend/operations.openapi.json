@@ -936,7 +936,7 @@
       ],
       "post": {
         "summary": "Current recipient records awareness",
-        "description": "Acknowledgement does not resolve a shortage. Session, active-account and per-action permission checks apply. Every browser write requires X-XSRF-TOKEN. Standard staff API throttling applies.",
+        "description": "Acknowledgement does not resolve a shortage. Session, active-account and per-action permission checks apply. Every browser write requires X-XSRF-TOKEN. Standard staff API throttling applies. Repeated acknowledgement preserves the first timestamp. A resolved alert or mismatched condition returns 409.",
         "responses": {
           "200": {
             "description": "Confirmed module resource or operation result.",
@@ -971,6 +971,26 @@
           },
           "500": {
             "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "condition": {
+                    "type": "string",
+                    "enum": [
+                      "low_stock",
+                      "out_of_stock"
+                    ],
+                    "description": "Condition displayed to the recipient."
+                  }
+                }
+              }
+            }
           }
         }
       }

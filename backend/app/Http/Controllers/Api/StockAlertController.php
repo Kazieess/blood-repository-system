@@ -84,11 +84,21 @@ class StockAlertController extends Controller
     public function acknowledge(Request $request, int $alert): JsonResponse
     {
         abort_unless($request->user()->hasPermission('inventory.read'), 403);
-        $record = StockAlert::findOrFail($alert);
-        $rule = StockRule::findOrFail($record->stock_rule_id);
-        abort_unless($rule->active && in_array($request->user()->id, $rule->recipient_ids, true), 404);
-        DB::transaction(function () use ($request, $record): void {
-            AlertReceipt::updateOrCreate(['stock_alert_id' => $record->id, 'user_id' => $request->user()->id], ['acknowledged_at' => now()]);
+        $input = $request->validate(['condition' => ['sometimes', Rule::in(['low_stock', 'out_of_stock'])]]);
+        $ruleId = StockAlert::findOrFail($alert)->stock_rule_id;
+        DB::transaction(function () use ($request, $alert, $ruleId, $input): void {
+            $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            abort_unless($actor->active && $actor->session_version === (int) $request->session()->get('account_session_version', 1), 401);
+            abort_unless($actor->hasPermission('inventory.read'), 403);
+            $rule = StockRule::whereKey($ruleId)->lockForUpdate()->firstOrFail();
+            abort_unless($rule->active && in_array($actor->id, $rule->recipient_ids, true), 404);
+            $record = StockAlert::whereKey($alert)->lockForUpdate()->firstOrFail();
+            abort_unless($record->open && ($input['condition'] ?? $record->condition) === $record->condition, 409, 'The alert changed. Review its current condition.');
+            $receipt = AlertReceipt::firstOrNew(['stock_alert_id' => $record->id, 'user_id' => $actor->id]);
+            if ($receipt->acknowledged_at !== null) {
+                return;
+            }
+            $receipt->fill(['acknowledged_at' => now()])->save();
             AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.alert.acknowledged', 'subject_id' => (string) $record->id, 'changed_fields' => ['acknowledged_at'], 'request_id' => $request->attributes->get('request_id')]);
         });
 
