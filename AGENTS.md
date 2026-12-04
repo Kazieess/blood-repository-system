@@ -9,3 +9,5 @@ Backend source is in `backend`; static frontend source is in `frontend`. A porta
 Use server-enforced permissions, safe API responses, CSRF-protected cookie sessions, transactions for donor changes plus audit, and fictional test data. Never print environment secrets or record donor names, credentials, or request bodies in operational logs. Restrict audit access.
 
 Keep `frontend/index.html` working as the real public landing page. Staff features must use authenticated API responses and must not import fictional donor fixtures. Test-only fixtures must remain isolated from served application code. Tests should verify real behavior, authorization and persistence. Run the relevant Laravel feature tests, frontend tests and asset-path checks before claiming completion.
+
+After each completed and verified system update, commit the task-related changes, merge them into `develop`, push to `origin`, and verify the remote commit. The project owner authorizes this workflow for future updates without a separate Git request. Honor branch protections and any later instruction to hold a change.

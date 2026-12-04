@@ -90,7 +90,7 @@ The test entry uses Node's current executable, expands test filenames without sh
 
 Backend tests clear cached Laravel configuration and explicitly select isolated SQLite test settings. Test bootstrapping rejects file-backed SQLite targets, unsupported drivers, database URLs and non-testing environments before migrations; MySQL additionally requires its explicit disposable-database opt-in. The HTTP test creates/removes its own temporary database/server. No running development server, local staff account or existing donor records are required. Follow the setup above first to provide an application key. The Windows HTTP test needs normal process-cleanup permissions; restricted sandboxes can prevent teardown.
 
-Current recorded baseline: **45 frontend tests and 59 backend tests**. Counts are descriptive, not enforced as a substitute for passing results. Manual visual/device testing is separate; see [the full testing guide](frontend/TESTING.md).
+Verified on merged build `70108f4`: **51 frontend tests and 66 backend tests** ([CI run](https://github.com/Kazieess/blood-repository-system/actions/runs/47300698817)). Counts are descriptive, not enforced as a substitute for passing results. Manual visual/device testing is separate; see [the full testing guide](frontend/TESTING.md).
 
 ## Git workflow and private hosting
 

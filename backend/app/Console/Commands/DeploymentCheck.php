@@ -38,12 +38,8 @@ class DeploymentCheck extends Command
         } catch (\Throwable) {
             $checks['Database reachable and migrations applied'] = false;
         }
-        try {
-            $last = Cache::get('repository.scheduler_heartbeat');
-            $checks['Scheduler heartbeat within five minutes'] = is_numeric($last) && time() - (int) $last >= 0 && time() - (int) $last <= 300;
-        } catch (\Throwable) {
-            $checks['Scheduler heartbeat within five minutes'] = false;
-        }
+        $checks['Scheduler heartbeat within five minutes'] = $this->recent('repository.scheduler_heartbeat');
+        $checks['Stock reconciliation succeeded within five minutes'] = $this->recent('repository.stock_reconciled_at');
         if (config('repository.password_reset_email')) {
             $checks['Recovery email uses a direct SMTP transport'] = RepositoryConfiguration::recoveryEnabled();
         } else {
@@ -58,5 +54,17 @@ class DeploymentCheck extends Command
         $this->line('Configuration checks only. Hosting, TLS, MySQL recovery, offsite storage, mail delivery, load and browser acceptance require separate evidence.');
 
         return in_array(false, array_values($checks), true) ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function recent(string $key): bool
+    {
+        try {
+            $timestamp = Cache::get($key);
+            $now = time();
+
+            return is_int($timestamp) && $timestamp <= $now && $timestamp >= $now - 300;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

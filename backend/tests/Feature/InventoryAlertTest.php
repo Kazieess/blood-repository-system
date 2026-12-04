@@ -14,6 +14,7 @@ use App\Models\StockRule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -22,6 +23,17 @@ use Tests\TestCase;
 class InventoryAlertTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_failed_reconciliation_invalidates_success_even_with_a_recent_scheduler_heartbeat(): void
+    {
+        $this->artisan('repository:scheduler-heartbeat')->assertSuccessful();
+        $this->artisan('stock:evaluate')->assertSuccessful();
+        $this->assertIsInt(Cache::get('repository.stock_reconciled_at'));
+        $this->mock(StockEvaluator::class)->shouldReceive('evaluate')->once()->andThrow(new \RuntimeException('Fictional outage'));
+        $this->artisan('stock:evaluate')->assertFailed();
+        $this->assertNull(Cache::get('repository.stock_reconciled_at'));
+        $this->assertIsInt(Cache::get('repository.scheduler_heartbeat'));
+    }
 
     private function staff(string $role = 'Red Cross Administrator'): User
     {
