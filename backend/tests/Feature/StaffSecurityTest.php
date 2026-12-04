@@ -69,6 +69,61 @@ class StaffSecurityTest extends TestCase
         $this->getJson('/api/v1/reports/inventory')->assertOk();
     }
 
+    public function test_supervised_recovery_updates_existing_account_and_invalidates_credentials(): void
+    {
+        $admin = $this->staff();
+        $worker = $this->staff('Red Cross Personnel');
+        $token = Password::createToken($worker);
+        $this->artisan('app:recover-staff-password')
+            ->expectsQuestion('System Administrator email', $admin->email)
+            ->expectsQuestion('Administrator password', $this->password)
+            ->expectsQuestion('Verified staff account email', $worker->email)
+            ->expectsQuestion('New staff password', 'Recovered-Fictional8!')
+            ->expectsQuestion('Confirm new staff password', 'Recovered-Fictional8!')
+            ->assertSuccessful();
+        $worker->refresh();
+        $this->assertTrue(Hash::check('Recovered-Fictional8!', $worker->password));
+        $this->assertFalse(Password::tokenExists($worker, $token));
+        $this->assertSame(2, $worker->session_version);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'staff.password_recovered', 'actor_id' => $admin->id, 'subject_id' => (string) $worker->id]);
+    }
+
+    public function test_supervised_recovery_requires_administrator_credentials(): void
+    {
+        foreach ([[$this->staff(), 'incorrect'], [$this->staff('Red Cross Personnel'), $this->password]] as [$actor, $password]) {
+            $this->artisan('app:recover-staff-password')
+                ->expectsQuestion('System Administrator email', $actor->email)
+                ->expectsQuestion('Administrator password', $password)
+                ->assertFailed();
+        }
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'staff.password_recovered']);
+    }
+
+    public function test_supervised_recovery_rejects_self_and_inactive_targets(): void
+    {
+        $admin = $this->staff();
+        $inactive = $this->staff('Red Cross Personnel');
+        $inactive->update(['active' => false]);
+        foreach ([$admin, $inactive] as $target) {
+            $this->artisan('app:recover-staff-password')
+                ->expectsQuestion('System Administrator email', $admin->email)
+                ->expectsQuestion('Administrator password', $this->password)
+                ->expectsQuestion('Verified staff account email', $target->email)
+                ->assertFailed();
+            $this->assertSame(1, $target->fresh()->session_version);
+        }
+    }
+
+    public function test_supervised_recovery_is_disabled_in_production(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+        try {
+            $this->artisan('app:recover-staff-password')->assertFailed();
+        } finally {
+            $this->app->detectEnvironment(fn () => 'testing');
+        }
+    }
+
     public function test_password_reset_is_single_use_and_invalidates_sessions(): void
     {
         $user = $this->staff();
