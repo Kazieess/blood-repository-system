@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('setup', 'serve', 'test', 'user', 'schedule')][string]$Action = 'serve',
+    [ValidateSet('setup', 'serve', 'test', 'user', 'schedule', 'check')][string]$Action = 'serve',
     [ValidateRange(1, 65535)][int]$Port = 8000
 )
 $ErrorActionPreference = 'Stop'
@@ -48,6 +48,7 @@ try {
             & $runtimePath @serverOptions -S "127.0.0.1:$Port" -t (Join-Path $backendPath 'public') (Join-Path $backendPath 'server.php')
             if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1073741510) { throw 'The local server stopped with an error. Check the message above.' }
         }
+        'check' { & $runtimePath artisan repository:deployment-check --local; if ($LASTEXITCODE) { throw 'Review the configuration checks above.' } }
         'schedule' { & $runtimePath artisan schedule:work --no-interaction }
         'test' { & $runtimePath artisan test; if ($LASTEXITCODE) { throw 'Backend tests failed.' } }
         'user' { & $runtimePath artisan app:create-user; if ($LASTEXITCODE) { throw 'Account creation failed.' } }

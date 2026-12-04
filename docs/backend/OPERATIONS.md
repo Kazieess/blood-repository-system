@@ -91,7 +91,11 @@ System Administrators receive users.manage. GET /staff provides paginated name/e
 
 /recovery supports disabled-email guidance, reset-link consumption and authenticated password changes (/recovery#change). POST /auth/password confirms the old password, rotates session version and preserves the current session. POST /auth/forgot-password has a generic response and login throttling; POST /auth/reset-password consumes a single-use broker token (60-minute default expiry) atomically with audit/password changes. Other sessions fail on their next protected request. Reset tokens/email are in the email URL fragment, removed from the address bar on loading; no token is sent as a URL query to the app server.
 
-REPOSITORY_PASSWORD_RESET_EMAIL defaults false. Configure an approved mail service and APP_URL before enabling it; log/array/failover mail transports cannot enable recovery. No real delivery was tested or enabled. Framework password broker behavior follows [Laravel's password recovery documentation](https://laravel.com/framework/docs/passwords).
+REPOSITORY_PASSWORD_RESET_EMAIL defaults false. Configure an approved mail service and APP_URL before enabling it; log/array/failover mail transports cannot enable recovery. The status endpoint checks the resolved SMTP transport without sending a message. Verify delivery with a private inbox.
+
+To test locally, start a private loopback SMTP capture service and use a fictional staff account. In the ignored backend .env set MAIL_MAILER=smtp, MAIL_HOST=127.0.0.1, MAIL_PORT to the capture port, MAIL_FROM_ADDRESS to repository@example.test, APP_URL to the local server URL, and REPOSITORY_PASSWORD_RESET_EMAIL=true. Clear any cached Laravel configuration and restart the server. Request a link at /recovery, open it in the capture inbox, change the password and sign in. Treat the message as a credential. Disable the flag and clear the capture inbox afterward.
+
+From the project root run powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\backend.ps1" -Action check for the local operations check. For a missing heartbeat, start the same wrapper with -Action schedule in a second terminal and check again after one minute. Daily snapshots need SQLite and a valid 24-hour Philippine time. Framework password broker behavior follows [Laravel's password recovery documentation](https://laravel.com/framework/docs/passwords).
 
 ### Validation and deployment boundary
 

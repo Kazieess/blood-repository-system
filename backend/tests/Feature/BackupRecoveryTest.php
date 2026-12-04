@@ -102,6 +102,10 @@ class BackupRecoveryTest extends TestCase
         $this->getJson('/api/v1/donors')->assertForbidden();
         $this->postJson('/api/v1/backups', ['reason' => 'Missing retry reference'])->assertUnprocessable();
         $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('supported', true)->assertJsonPath('schedule_pht', null);
+        config(['repository.backup_at' => '25:00']);
+        $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('schedule_pht', null);
+        config(['repository.backup_at' => '23:59']);
+        $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('schedule_pht', '23:59');
         $admin = auth('web')->user()->load('role');
         config(['database.default' => 'mysql']);
         try {
