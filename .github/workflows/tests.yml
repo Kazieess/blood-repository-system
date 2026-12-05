@@ -161,12 +161,12 @@ jobs:
           # can vary across equivalent databases due to generated metadata.
           source_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
             export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
-            exec mysql -uroot -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '''blood_repository_ci''' ORDER BY table_name"
-          ')
+            exec mysql -uroot -N -B "$1" -e "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name"
+          ' sh blood_repository_ci)
           restored_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
             export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
-            exec mysql -uroot -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '''blood_repository_restore_ci''' ORDER BY table_name"
-          ')
+            exec mysql -uroot -N -B "$1" -e "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name"
+          ' sh blood_repository_restore_ci)
           test -n "$source_tables"
           test "$source_tables" = "$restored_tables"
           while IFS= read -r table; do
