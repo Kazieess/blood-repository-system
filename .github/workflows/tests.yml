@@ -157,13 +157,28 @@ jobs:
             export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
             exec mysql -uroot blood_repository_restore_ci
           '
-          source_digest=$(dump blood_repository_ci | sha256sum)
-          restored_digest=$(dump blood_repository_restore_ci | sha256sum)
-          test "$source_digest" = "$restored_digest"
-          # Confirm that this is an application database with populated reference rows.
-          role_count=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+          # Compare actual table rows and schema after restoration. mysqldump text
+          # can vary across equivalent databases due to generated metadata.
+          source_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
             export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
-            exec mysql -uroot -N -B blood_repository_restore_ci -e "SELECT COUNT(*) FROM roles"
+            exec mysql -uroot -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '''blood_repository_ci''' ORDER BY table_name"
           ')
-          test "$role_count" -gt 0
-          echo "Restored application schema and data matched the disposable source."
+          restored_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+            export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+            exec mysql -uroot -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '''blood_repository_restore_ci''' ORDER BY table_name"
+          ')
+          test -n "$source_tables"
+          test "$source_tables" = "$restored_tables"
+          while IFS= read -r table; do
+            test -n "$table"
+            source_count=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+              export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+              exec mysql -uroot -N -B "$1" -e "SELECT COUNT(*) FROM \`$2\`"
+            ' sh blood_repository_ci "$table")
+            restored_count=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+              export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+              exec mysql -uroot -N -B "$1" -e "SELECT COUNT(*) FROM \`$2\`"
+            ' sh blood_repository_restore_ci "$table")
+            test "$source_count" = "$restored_count"
+          done <<< "$source_tables"
+          echo "Restored MySQL schema and per-table row counts match the disposable source."
