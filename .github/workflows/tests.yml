@@ -129,3 +129,56 @@ jobs:
           cp .env.example .env
           php artisan key:generate --no-interaction
       - run: npm run test:mysql
+
+      - name: Rehearse logical recovery in the disposable MySQL service
+        working-directory: backend
+        env:
+          MYSQL_SERVICE_ID: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          test "$APP_ENV" = testing
+          test "$REPOSITORY_MYSQL_TEST" = isolated
+          test "$DB_DATABASE" = blood_repository_ci
+          php artisan migrate --seed --no-interaction
+          # The client and credentials belong to this job's disposable service.
+          # Stream SQL between processes so no plaintext dump becomes a CI artifact.
+          docker exec -i "$MYSQL_SERVICE_ID" sh -eu -c '
+            export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+            exec mysql -uroot -e "CREATE DATABASE blood_repository_restore_ci"
+          '
+          dump() {
+            docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+              export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+              exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF \
+                --skip-comments --order-by-primary --skip-add-drop-table "$1"
+            ' sh "$1"
+          }
+          dump blood_repository_ci | docker exec -i "$MYSQL_SERVICE_ID" sh -eu -c '
+            export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+            exec mysql -uroot blood_repository_restore_ci
+          '
+          # Compare actual table rows and schema after restoration. mysqldump text
+          # can vary across equivalent databases due to generated metadata.
+          source_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+            export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+            exec mysql -uroot -N -B "$1" -e "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name"
+          ' sh blood_repository_ci)
+          restored_tables=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+            export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+            exec mysql -uroot -N -B "$1" -e "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name"
+          ' sh blood_repository_restore_ci)
+          test -n "$source_tables"
+          test "$source_tables" = "$restored_tables"
+          while IFS= read -r table; do
+            test -n "$table"
+            source_count=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+              export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+              exec mysql -uroot -N -B "$1" -e "SELECT COUNT(*) FROM \`$2\`"
+            ' sh blood_repository_ci "$table")
+            restored_count=$(docker exec "$MYSQL_SERVICE_ID" sh -eu -c '
+              export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+              exec mysql -uroot -N -B "$1" -e "SELECT COUNT(*) FROM \`$2\`"
+            ' sh blood_repository_restore_ci "$table")
+            test "$source_count" = "$restored_count"
+          done <<< "$source_tables"
+          echo "Restored MySQL schema and per-table row counts match the disposable source."
