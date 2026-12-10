@@ -59,11 +59,18 @@ class LocalRecoveryMailTest extends TestCase
             $this->assertSame($user->email, $message['To'][0]['Address']);
             preg_match('~http://127\.0\.0\.1:8000/recovery#token=([a-zA-Z0-9]+)&email=([^"\\s<]+)~', html_entity_decode($message['HTML']), $link);
             $this->assertTrue(isset($link[2]) && rawurldecode($link[2]) === $user->email, 'Expected a reset link for the fictional account.');
+            $page = $this->get(parse_url($link[0], PHP_URL_PATH))->assertOk();
+            $this->assertFileEquals(base_path('../frontend/recovery.html'), $page->baseResponse->getFile()->getPathname());
             $password = 'Fictional-Recovery8!';
             $body = ['token' => $link[1], 'email' => $user->email, 'password' => $password, 'password_confirmation' => $password];
             $this->postJson('/api/v1/auth/reset-password', $body)->assertOk();
             $this->assertTrue(Hash::check($password, $user->fresh()->password));
-            $this->postJson('/api/v1/auth/reset-password', $body)->assertUnprocessable();
+            $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => $password])->assertOk();
+            $this->assertAuthenticatedAs($user, 'web');
+            $this->getJson('/api/v1/me')->assertOk();
+            $this->postJson('/api/v1/auth/logout')->assertNoContent();
+            $this->app['auth']->forgetGuards();
+            $this->postJson('/api/v1/auth/reset-password', $body)->assertUnprocessable()->assertJsonValidationErrors('token');
         } finally {
             $inbox->stop();
             foreach ([$mailbox, $mailbox.'.db', $mailbox.'-wal', $mailbox.'-shm'] as $file) {
