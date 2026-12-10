@@ -6,7 +6,7 @@ const token = params.get('token'); const email = params.get('email') || ''; cons
 if (token) history.replaceState(null, '', location.pathname);
 async function start() {
   try {
-    const status = await request('/api/v1/auth/recovery');
+    const status = token || change ? null : await request('/api/v1/auth/recovery');
     if (change) await api.me();
     main.innerHTML = '<h1>' + (change ? 'Change your password' : token ? 'Choose a new password' : 'Recover your account') + '</h1>' + (token || change ? '<p>Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.</p>' : status.email_recovery_enabled ? '<p>Enter your staff email address to request a password reset.</p>' : '') + (!token && !change && !status.email_recovery_enabled ? '<p class="notice">Email recovery is not configured. Contact your System Administrator for assistance. No email has been sent.</p>' : '<form class="recovery-form">' + (change ? input('current_password', 'Current password', '', 'password', 'required autocomplete="current-password"') : input('email', 'Staff email address', email, 'email', 'required maxlength="255" autocomplete="email"')) + (token || change ? input('password', 'New password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + input('password_confirmation', 'Confirm new password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') : '') + '<p class="form-error" role="alert" tabindex="-1"></p><button class="button primary">' + (token || change ? 'Save password' : 'Request reset email') + '</button></form>') + '<p><a href="/workspace">Return to staff sign-in</a></p>';
   } catch (error) {

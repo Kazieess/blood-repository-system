@@ -9,7 +9,17 @@ test('recovery explains disabled mail and submits a token without retaining it i
  globalThis.fetch=async(path,options={})=>{if(path==='/sanctum/csrf-cookie')return new Response(null,{status:204});if(options.method==='POST'){writes.push(JSON.parse(options.body));return new Response(JSON.stringify({message:'Password updated. Sign in with your new password.'}),{status:200})}return new Response(JSON.stringify({email_recovery_enabled:false}),{status:200})};
  const wait=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5))}assert.ok(fn())};
  await import('../src/recovery.js?disabled');await wait(()=>document.querySelector('#main').textContent.includes('not configured'));assert.equal(document.querySelector('form'),null);assert.equal(writes.length,0);
+ const originalFetch = globalThis.fetch;
+ const recoveryStatusReads = [];
+ globalThis.fetch = async (path, options) => {
+   if (path === '/api/v1/auth/recovery') {
+     recoveryStatusReads.push(path);
+     return new Response(null, { status: 503 });
+   }
+   return originalFetch(path, options);
+ };
  browser.document.body.innerHTML='<main id="main" tabindex="-1"></main>';browser.location.hash='#token=fictional-token&email=qa%40example.test';await import('../src/recovery.js?token');await wait(()=>document.querySelector('.recovery-form'));
+ assert.equal(recoveryStatusReads.length, 0);
  assert.equal(browser.location.hash,'');document.querySelector('[name="password"]').value='Fictional-Password9!';document.querySelector('[name="password_confirmation"]').value='Fictional-Password9!';document.querySelector('form').requestSubmit();await wait(()=>document.querySelector('#recovery-result'));
  assert.equal(writes.at(-1).token,'fictional-token');assert.equal(document.querySelector('[type="password"]'),null);await browser.close();
 });
