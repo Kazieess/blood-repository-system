@@ -13,6 +13,47 @@ function setup() {
 }
 const reply = data => new Response(JSON.stringify(data));
 
+test('stock banner reads only the recipient count, preserves focus and clears stale alerts', async () => {
+  const browser = setup();
+  const user = { id: 7, permissions: ['inventory.read'] };
+  const region = document.createElement('div');
+  region.id = 'stock-alert-notice';
+  document.body.append(region);
+  const operations = new WorkspaceOperations({ user: () => user });
+  const calls = [];
+  let count = 1;
+  globalThis.fetch = async path => {
+    calls.push(path);
+    return reply({ unacknowledged_open_count: count });
+  };
+  const refresh = async () => {
+    operations.stopAlerts();
+    operations.watchAlerts();
+    operations.watchAlerts();
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  try {
+    await refresh();
+    assert.deepEqual(calls, ['/api/v1/stock-alerts?summary=1']);
+    const link = region.querySelector('a');
+    link.focus();
+    count = 2;
+    await refresh();
+    assert.equal(document.activeElement, link);
+    assert.match(link.textContent, /2 stock alerts/);
+    count = null;
+    await refresh();
+    assert.match(region.textContent, /could not be refreshed/);
+    count = 0;
+    await refresh();
+    assert.equal(region.hidden, true);
+    user.permissions = [];
+    await refresh();
+    assert.equal(calls.length, 4);
+    assert.equal(region.textContent, '');
+  } finally { operations.stopAlerts(); await browser.close(); }
+});
+
 test('authenticated workspace renders its initial page without a CSRF round trip', async () => {
   const browser = setup(); const calls = [];
   browser.document.write((await readFile(new URL('../connected.html', import.meta.url), 'utf8')).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]+>/g, ''));

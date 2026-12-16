@@ -26,6 +26,7 @@ export class WorkspaceOperations {
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.stopAlerts(); else this.watchAlerts(); });
     window.addEventListener('pagehide', () => this.stopAlerts());
+    window.addEventListener('offline', () => this.watchAlerts());
     window.addEventListener('pageshow', () => this.watchAlerts());
     window.addEventListener('online', () => { this.stopAlerts(); this.watchAlerts(); });
   }
@@ -40,18 +41,27 @@ export class WorkspaceOperations {
     const poll = async () => {
       this.alertTimer = null; const controller = new AbortController(); this.alertController = controller;
       try {
-        const result = await get('/stock-alerts', controller.signal);
+        const result = await get('/stock-alerts?summary=1', controller.signal);
         if (controller.signal.aborted || this.alertUser !== id || this.context.user()?.id !== id) return;
-        const count = Math.max(0, Number(result.unacknowledged_open_count) || 0);
-        region.hidden = count === 0; region.innerHTML = '';
-        if (count) { const link = document.createElement('a'); link.href = '#/alerts'; link.textContent = `${count} stock alert${count === 1 ? '' : 's'} need attention. Open alerts`; region.append(link); }
+        const count = result.unacknowledged_open_count;
+        if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid alert count');
+        region.hidden = count === 0;
+        if (!count) { region.replaceChildren(); return; }
+        let link = region.querySelector('a');
+        if (!link) {
+          link = document.createElement('a');
+          link.href = '#/alerts';
+          region.replaceChildren(link);
+        }
+        const message = `${count} stock ${count === 1 ? 'alert needs' : 'alerts need'} attention. Open alerts`;
+        if (link.textContent !== message) link.textContent = message;
       } catch (error) {
         if (controller.signal.aborted || this.alertUser !== id) return;
         if ([401, 419].includes(error.status)) { this.context.expired(); return; }
         region.hidden = false; region.textContent = 'Stock alerts could not be refreshed. Reconnect and check the Alerts page.';
       } finally {
         if (this.alertController === controller) this.alertController = null;
-        if (!controller.signal.aborted && this.alertUser === id && this.context.user()?.id === id) { this.alertTimer = setTimeout(poll, 60000); this.alertTimer?.unref?.(); }
+        if (!controller.signal.aborted && this.alertUser === id && this.context.user()?.id === id) { this.alertTimer = setTimeout(poll, 30000); this.alertTimer?.unref?.(); }
       }
     };
     poll();

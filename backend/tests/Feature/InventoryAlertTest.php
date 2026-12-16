@@ -108,11 +108,14 @@ class InventoryAlertTest extends TestCase
         $this->assertDatabaseCount('stock_alerts', 1);
         $this->signIn($other);
         $this->getJson('/api/v1/stock-alerts')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/stock-alerts?summary=1')->assertOk()->assertExactJson(['unacknowledged_open_count' => 0]);
         $this->postJson('/api/v1/stock-alerts/1/acknowledge')->assertNotFound();
         $this->signIn($worker);
         $first = $this->getJson('/api/v1/stock-alerts')->assertOk()->assertJsonPath('data.0.condition', 'out_of_stock')->json('data.0.id');
+        $this->getJson('/api/v1/stock-alerts?summary=1')->assertOk()->assertExactJson(['unacknowledged_open_count' => 1]);
         $this->postJson('/api/v1/stock-alerts/'.$first.'/acknowledge')->assertOk();
         $this->getJson('/api/v1/stock-alerts')->assertOk()->assertJsonPath('unacknowledged_open_count', 0);
+        $this->getJson('/api/v1/stock-alerts?summary=1')->assertOk()->assertExactJson(['unacknowledged_open_count' => 0]);
         $receipt = AlertReceipt::where('stock_alert_id', $first)->where('user_id', $worker->id);
         $acknowledgedAt = $receipt->value('acknowledged_at');
         $this->travel(1)->seconds();

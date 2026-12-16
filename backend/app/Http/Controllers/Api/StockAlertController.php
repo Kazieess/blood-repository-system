@@ -64,8 +64,20 @@ class StockAlertController extends Controller
     public function index(Request $request): JsonResponse
     {
         abort_unless($request->user()->hasPermission('inventory.read'), 403);
-        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
-        $rules = StockRule::where('active', true)->whereJsonContains('recipient_ids', (int) $request->user()->id)->get();
+        $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'summary' => ['sometimes', 'boolean']]);
+        $recipient = (int) $request->user()->id;
+        $assigned = StockRule::where('active', true)->whereJsonContains('recipient_ids', $recipient);
+        $summary = $request->boolean('summary');
+        $rules = $summary ? null : $assigned->get();
+        $ruleIds = $summary ? $assigned->select('id') : $rules->pluck('id');
+        $unacknowledged = StockAlert::whereIn('stock_rule_id', $ruleIds)->where('open', true)->whereNotExists(function ($query) use ($recipient): void {
+            $query->selectRaw('1')->from('alert_receipts')->whereColumn('alert_receipts.stock_alert_id', 'stock_alerts.id')->where('user_id', $recipient)->whereNotNull('acknowledged_at');
+        })->count();
+
+        if ($summary) {
+            return response()->json(['unacknowledged_open_count' => $unacknowledged]);
+        }
+
         $records = StockAlert::whereIn('stock_rule_id', $rules->pluck('id'))->orderByDesc('open')->latest('id')->paginate(10);
         $receipts = AlertReceipt::where('user_id', $request->user()->id)->whereIn('stock_alert_id', collect($records->items())->pluck('id'))->pluck('acknowledged_at', 'stock_alert_id');
         $data = collect($records->items())->map(function ($alert) use ($rules, $receipts): array {
@@ -73,10 +85,6 @@ class StockAlertController extends Controller
 
             return ['id' => $alert->id, 'blood_type' => $rule->blood_type, 'component' => $rule->component, 'location' => $rule->location, 'condition' => $alert->condition, 'available_count' => $alert->available_count, 'threshold' => $rule->threshold, 'open' => $alert->open, 'resolved_at' => $alert->resolved_at, 'updated_at' => $alert->updated_at, 'acknowledged_at' => $receipts->get($alert->id)];
         });
-
-        $unacknowledged = StockAlert::whereIn('stock_rule_id', $rules->pluck('id'))->where('open', true)->whereNotExists(function ($query) use ($request): void {
-            $query->selectRaw('1')->from('alert_receipts')->whereColumn('alert_receipts.stock_alert_id', 'stock_alerts.id')->where('user_id', $request->user()->id)->whereNotNull('acknowledged_at');
-        })->count();
 
         return response()->json(['data' => $data, 'meta' => ['total' => $records->total(), 'current_page' => $records->currentPage(), 'last_page' => $records->lastPage()], 'configured_scopes' => $rules->count(), 'unacknowledged_open_count' => $unacknowledged]);
     }
