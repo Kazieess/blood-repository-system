@@ -106,6 +106,11 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   click('[data-command="close"]'); click('[data-command="discard"]'); assert.equal(document.querySelector('#record-dialog').open, false);
   click('[data-command="create"]');
   submit('#server-donor', { name: 'Uncertain Save', municipality: 'Digos City', blood_type: 'B+' });
+  click('[data-command="close"]');
+  submit('#server-donor'); await tick();
+  assert.equal(records.size, 1, 'discard prompt blocks a reviewed registration');
+  click('[data-command="keep-editing"]');
+  assert.equal(document.activeElement, document.querySelector('#review-heading'));
   loseCreateReply = true; submit('#server-donor'); await tick();
   assert.equal(records.size, 2); assert.match(document.querySelector('.form-error').textContent, /could not be confirmed/);
   submit('#server-donor'); await tick(); assert.equal(records.size, 2); assert.equal(creations.size, 2);

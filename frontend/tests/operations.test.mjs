@@ -20,6 +20,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   const staff = [{ id: 11, name: 'Fictional QA Staff' }, { id: 12, name: 'Fictional QA Reviewer' }];
   const assignments = [{ user_id: 11, active: true, clinical_permissions: grants, version: 1 }];
   let signedIn = true; let loseReply = true; let alertUnread = 1;
+  let rejectLocation;
   const reply = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const collection = data => ({ data, meta: { total: data.length, current_page: 1, last_page: 1 } });
   globalThis.fetch = async (path, options = {}) => {
@@ -36,6 +37,9 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
     if (route === `/api/v1/donors/${donorId}`) return reply({ data: donor });
     if (route === `/api/v1/donors/${donorId}/donations`) {
       if (method === 'POST') {
+        if (rejectLocation) return new Promise(resolve => {
+          rejectLocation = () => resolve(reply({ message: 'Check entries.', errors: { location: ['Check this location.'] } }, 422));
+        });
         if (loseReply) { loseReply = false; throw new TypeError('Fictional lost network response'); }
         donations.push({ ...body, id: 'event-1', status: 'completed', version: 1 }); donor.donation_count = 1; return reply({ data: donations[0] }, 201);
       }
@@ -76,11 +80,31 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.match(document.querySelector('#stock-alert-notice').textContent, /1 stock alert/);
   await go(`donations/${donorId}`);
   click('[data-op="donation-new"]'); fill('reference', 'QA-DOC-001'); fill('donated_on', '2026-11-01'); fill('location', 'Fictional collection');
+  fill('location', '    '); await submit();
+  assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
+  assert.equal(document.activeElement.name, 'location');
+  fill('location', 'Fictional collection');
   await submit(); assert.equal(writes.length, 0, 'review must not issue a write');
+  const repeatedClick = new browser.MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 });
+  document.querySelector('.operation-form [type="submit"]').dispatchEvent(repeatedClick);
+  assert.equal(repeatedClick.defaultPrevented, true);
+  assert.equal(writes.length, 0);
+  rejectLocation = true;
+  await submit(); await submit();
+  assert.equal(writes.length, 1);
+  assert.match(document.querySelector('.operation-form [role="status"]').textContent, /Saving/);
+  rejectLocation(); rejectLocation = null;
+  await waitFor(() => document.querySelector('.operation-form').dataset.stage === 'entry');
+  assert.equal(document.activeElement.name, 'location');
+  assert.equal(document.activeElement.getAttribute('aria-invalid'), 'true');
+  assert.equal(document.querySelector('[data-error="location"]').textContent, 'Check this location.');
+  assert.equal(document.querySelector('.operation-form [type="submit"]').textContent, 'Review entries');
+  fill('location', 'Corrected collection'); await submit();
+  assert.equal(document.querySelector('[name="location"]').hasAttribute('aria-invalid'), false);
   await submit(); assert.match(document.querySelector('.form-error').textContent, /not confirmed/); assert.equal(document.querySelector('[name="reference"]').value, 'QA-DOC-001');
   await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   const donationWrites = writes.filter(row => row.route.endsWith('/donations'));
-  assert.equal(donationWrites[0].key, donationWrites[1].key, 'unchanged retry retains its key');
+  assert.equal(donationWrites[1].key, donationWrites[2].key, 'unchanged retry retains its key');
   assert.equal(donations.length, 1);
   click('[data-op="donation-new"]'); fill('reference', 'QA-UNSAVED'); click('#record-dialog [data-op="close"]');
   assert.equal(document.querySelector('.ops-discard').hidden, false); click('[data-op="keep"]'); assert.equal(document.querySelector('[name="reference"]').value, 'QA-UNSAVED');

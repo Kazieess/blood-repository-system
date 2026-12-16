@@ -158,7 +158,12 @@ async function command(trigger) {
     case 'edit': openRecord(true, trigger); break;
     case 'close': closeRequested(); break;
     case 'discard': dialog.close(); break;
-    case 'keep-editing': dialog.querySelector('#discard-panel').hidden = true; dialog.querySelector('[type="submit"]')?.focus(); break;
+    case 'keep-editing': {
+      dialog.querySelector('#discard-panel').hidden = true;
+      const stage = dialog.querySelector('#server-donor').dataset.stage;
+      dialog.querySelector(stage === 'review' ? '#review-heading' : stage === 'conflict' ? '#conflict-heading' : '[name="name"]')?.focus();
+      break;
+    }
     case 'back-to-details': editor.showDetails(dialog.querySelector('form')); break;
     case 'load-conflict': await loadLatest(trigger); break;
     case 'apply-conflict': applyLatest(); break;
@@ -186,7 +191,7 @@ async function command(trigger) {
 }
 async function submitLogin(form) {
   if (loginBusy) return; loginBusy = true; const button = form.querySelector('[type="submit"]'); button.disabled = true; button.setAttribute('aria-busy', 'true');
-  const region = form.querySelector('.form-error'); region.textContent = '';
+  const region = form.querySelector('.form-error'); editor.resetErrors(form);
   try {
     const values = Object.fromEntries(new FormData(form)); const result = await api.login(values.email, values.password); user = result.data; form.reset();
     const target = route(); if (!location.hash || target.section === 'login' || target.section === 'access') navigate('overview'); else await render();
@@ -196,12 +201,13 @@ async function submitLogin(form) {
   } finally { loginBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
 }
 async function submitDonor(form) {
-  if (busy(form) || form.dataset.stage === 'conflict') return;
+  if (busy(form) || form.dataset.stage === 'conflict' || !form.querySelector('#discard-panel').hidden) return;
   editor.resetErrors(form); const values = editor.formValues(form); const errors = editor.validateFields(form, values);
   if (Object.keys(errors).length) { editor.showDetails(form); editor.showFieldErrors(form, errors); return; }
   if (form.dataset.stage === 'details') { editor.showReview(form, values, editingDonor); return; }
   const button = form.querySelector('[type="submit"]'); button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'Saving…';
   try {
+    form.querySelector('.workspace-form-status').textContent = 'Saving donor record…';
     const result = form.dataset.id ? await api.updateDonor(form.dataset.id, values) : await api.createDonor(values, pendingKey);
     resetEditor(); dialog.close(); navigate(`donors/${encodeURIComponent(result.data.id)}`); toast('Saved to the database.');
   } catch (error) {
@@ -209,10 +215,21 @@ async function submitDonor(form) {
     const region = form.querySelector('.form-error'); region.textContent = errorText(error);
     if (error.status === 409 && form.dataset.id) editor.showConflict(form);
     else if (error.status === 409) { region.textContent += ' This registration reference was already used. Check the registry before starting another registration.'; region.focus(); }
-    else if (error.status === 422) { editor.showDetails(form); editor.showFieldErrors(form, error.errors ?? {}); }
+    else if (error.status === 422) { editor.showDetails(form); if (!editor.showFieldErrors(form, error.errors ?? {})) region.focus(); }
     else { if (!form.dataset.id && error.status === 0) region.textContent += ' The save could not be confirmed. Retry this unchanged entry to avoid creating a duplicate.'; region.focus(); }
-  } finally { button.disabled = false; button.removeAttribute('aria-busy'); if (form.dataset.stage === 'review') button.textContent = form.dataset.id ? 'Save correction' : 'Register donor'; }
+  } finally {
+    form.querySelector('.workspace-form-status').textContent = '';
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    if (form.dataset.stage === 'review') button.textContent = form.dataset.id ? 'Save correction' : 'Register donor';
+  }
 }
+// The review and confirmation stages share a button. A double-click must stop at review.
+dialog.addEventListener('click', event => {
+  if (event.detail > 1 && event.target.closest('form[data-stage="review"] button[type="submit"]')) {
+    event.preventDefault();
+  }
+});
 document.addEventListener('click', event => {
   if (!(event.target instanceof Element)) return; const trigger = event.target.closest('[data-command]'); if (!(trigger instanceof HTMLElement)) return;
   command(trigger).catch(error => toast(errorText(error)));
