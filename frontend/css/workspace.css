@@ -73,13 +73,16 @@
 .connected-workspace .workspace-form-steps [aria-current] { color: var(--red); font-weight: 600; }
 .connected-workspace .workspace-form-steps [aria-current] > span { background: var(--rose); border-color: #d5a3a7; }
 @media (max-width: 22rem) {
-  .connected-workspace #record-dialog:has(#server-donor) { padding: 12px; width: calc(100% - 16px); }
-  #server-donor { overflow-wrap: anywhere; }
-  #server-donor .dialog-heading { flex-wrap: wrap-reverse; gap: 8px; }
-  #server-donor .dialog-heading .icon-button { margin-left: auto; }
+  .connected-workspace #record-dialog:has(#server-donor, .operation-form) { padding: 12px; width: calc(100% - 16px); }
+  #record-dialog, .connected-workspace main { overflow-wrap: anywhere; }
+  #record-dialog .dialog-heading { flex-wrap: wrap-reverse; gap: 8px; }
+  #record-dialog .dialog-heading .icon-button { margin-left: auto; }
   #server-donor .workspace-form-steps { flex-direction: column; gap: 8px; }
-  #server-donor .form-grid { grid-template-columns: minmax(0, 1fr); }
-  #server-donor :is(.field, input, select, .button) { min-width: 0; max-width: 100%; }
+  #record-dialog .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .connected-workspace :is(#record-dialog, main) :is(.field, fieldset, input, select, textarea, .button) { min-width: 0; max-width: 100%; }
+  .connected-workspace :is(#record-dialog, main) .button { white-space: normal; padding-inline: 8px; }
+  .connected-workspace main :is(.ops-cards, .ops-cards dl) { grid-template-columns: minmax(0, 1fr); }
+  .connected-workspace main .panel.padded > .filters { padding-inline: 0; }
 }
 .connected-workspace .workspace-review-values { margin: var(--space-5) 0; display: grid; gap: var(--space-5); }
 .connected-workspace .workspace-review-values small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: var(--space-2); }
