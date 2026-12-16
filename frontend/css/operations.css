@@ -20,7 +20,8 @@
 .connected-workspace .operation-form textarea { min-height: 96px; }
 .connected-workspace .ops-review dd { max-width: 100%; }
 .connected-workspace .stock-alert-notice { padding: 14px 24px; background: #fff4d7; color: #594214; border-bottom: 1px solid #b68b35; }
-.connected-workspace .stock-alert-notice a { color: inherit; text-decoration: underline; font-weight: 600; }
+.connected-workspace .stock-alert-notice a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; font-weight: 600; overflow-wrap: anywhere; }
+.connected-workspace .stock-alert-notice:has(a) { padding-block: 4px; }
 @media (min-width: 768px) {
   .connected-workspace .ops-desktop { display: block; }
   .connected-workspace .ops-cards { display: none; }
