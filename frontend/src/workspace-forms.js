@@ -25,19 +25,27 @@ export function validateFields(form, values) {
 export function showFieldErrors(form, errors) {
   let first;
   for (const [name, messages] of Object.entries(errors)) {
-    const target = form.querySelector(`[data-error="${name.replace(/[^a-z_]/g, '')}"]`);
+    const target = [...form.querySelectorAll('[data-error]')].find(node => node.dataset.error === name);
     const input = form.elements.namedItem(name);
     if (target && input instanceof HTMLElement) {
       target.textContent = Array.isArray(messages) ? messages.join(' ') : String(messages);
+      if (!target.id) target.id = 'operation-error-' + name;
+      if (!input.getAttribute('aria-describedby')?.split(/\s+/).includes(target.id)) {
+        input.setAttribute('aria-errormessage', target.id);
+      }
       input.setAttribute('aria-invalid', 'true'); first ??= input;
     }
   }
   first?.focus();
+  return Boolean(first);
 }
 export function resetErrors(form) {
   form.querySelector('.form-error').textContent = '';
   form.querySelectorAll('[data-error]').forEach(field => { field.textContent = ''; });
-  form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+  form.querySelectorAll('[aria-invalid]').forEach(field => {
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-errormessage');
+  });
 }
 export function showDetails(form) {
   form.dataset.stage = 'details'; form.querySelector('#donor-fields').hidden = false;

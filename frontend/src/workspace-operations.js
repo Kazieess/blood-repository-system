@@ -2,6 +2,7 @@ import { request, ApiError } from './api.js';
 import { escapeHtml as e } from './ui.js';
 import * as view from './operations-views.js';
 import * as management from './management-views.js';
+import { resetErrors, showFieldErrors } from './workspace-forms.js';
 import { bloodTypes, timestamp } from './workspace-ui.js';
 
 const permissions = { forecasts: 'reports.read', donations: 'donors.read', inventory: 'inventory.read', assignments: 'assignments.manage', alerts: 'inventory.read', 'stock-rules': 'alerts.manage', clinical: 'donors.read', catalog: 'clinical.catalog', backups: 'backups.manage', trace: 'inventory.read', reports: 'reports.read', 'donation-reports': 'donors.read', publications: 'availability.publish', staff: 'users.manage' };
@@ -137,6 +138,10 @@ export class WorkspaceOperations {
     this.formState = { ...spec, key: crypto.randomUUID() };
     dialog.innerHTML = `<form class="operation-form" data-stage="entry"><div class="dialog-heading"><h2 id="record-title">${e(title)}</h2><button type="button" class="icon-button" data-op="close" aria-label="Close form">×</button></div><p class="workspace-muted">Enter the record, review it, then confirm the server save. Times in this form are Philippine time.</p><div class="ops-fields form-grid">${fields}</div><section class="ops-review" hidden aria-label="Review before saving"></section><p class="form-error" role="alert" tabindex="-1"></p><section class="ops-discard" hidden><h3>Discard unsaved entries?</h3><p>If a save was interrupted, check the saved records before starting a new entry.</p><div class="dialog-actions">${view.action('Keep editing', 'keep')}${view.action('Discard entries', 'discard')}</div></section><div class="dialog-actions">${view.action('Cancel', 'close')}${view.action('Edit entries', 'back')}<button class="button primary" type="submit">Review entries</button></div></form>`;
     const form = dialog.querySelector('form'); form.querySelector('[data-op="back"]').hidden = true;
+    const status = document.createElement('p');
+    status.className = 'workspace-form-status';
+    status.setAttribute('role', 'status');
+    form.querySelector('.form-error').after(status);
     this.formState.initial = this.digest(form); dialog.showModal();
   }
   record(id) {
@@ -294,9 +299,18 @@ export class WorkspaceOperations {
   async submit(form) {
     const button = form.querySelector('[type="submit"]');
     if (button.disabled || !this.formState || !form.querySelector('.ops-discard').hidden || !form.reportValidity()) return;
-    const region = form.querySelector('.form-error'); region.textContent = '';
-    const body = this.body(form);
+    const region = form.querySelector('.form-error');
+    resetErrors(form);
     if (form.dataset.stage === 'entry') {
+      const errors = {};
+      for (const field of form.querySelectorAll('input[type="text"][required], textarea[required]')) {
+        if (!field.disabled && !field.value.trim()) errors[field.name] = ['Enter a value other than spaces.'];
+      }
+      if (Object.keys(errors).length) {
+        region.textContent = 'Check the highlighted entries before reviewing.';
+        showFieldErrors(form, errors);
+        return;
+      }
       const summary = [...form.querySelectorAll('[data-label]')].map(label => {
         const field = label.querySelector('input,select,textarea'); if (!field) return '';
         const value = field.type === 'password' ? 'Entered (hidden)' : field.type === 'checkbox' ? (field.checked ? 'Yes' : 'No') : field instanceof HTMLSelectElement ? field.selectedOptions[0]?.textContent : field.value;
@@ -306,7 +320,10 @@ export class WorkspaceOperations {
       form.querySelector('.ops-review').hidden = false; form.querySelector('.ops-fields').hidden = true;
       form.dataset.stage = 'review'; form.querySelector('[data-op="back"]').hidden = false; button.textContent = 'Confirm & save'; form.querySelector('.ops-review h3').focus(); return;
     }
+    const body = this.body(form);
     const [path, method] = this.destination(); const current = this.formState;
+    const status = form.querySelector('.workspace-form-status');
+    status.textContent = 'Saving changes…';
     button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'Saving…';
     try {
       const result = await request('/api/v1' + path, { method, body, headers: { 'Idempotency-Key': current.key } });
@@ -320,7 +337,21 @@ export class WorkspaceOperations {
       if ([401, 419].includes(error.status)) { this.context.expired(); return; }
       if ([403, 404].includes(error.status)) { await this.failure(error); return; }
       region.textContent = (error instanceof ApiError ? error.message : 'The operation could not complete.') + ' ' + Object.values(error.errors ?? {}).flat().join(' ') + (error.requestId ? ` Reference: ${error.requestId}` : '') + (error.status === 409 ? ' Your entries are retained. Close this form and refresh the record before preparing a new correction.' : '') + (error.status === 0 ? ' The save was not confirmed. Check saved records or retry the unchanged entry.' : '');
+      if (error.status === 422) {
+        this.entryStep(form);
+        const fields = {};
+        for (const [key, messages] of Object.entries(error.errors ?? {})) {
+          const name = key.replace(/^payload\.results\./, 'result_').replace(/^payload\./, '');
+          fields[name] = messages;
+        }
+        if (showFieldErrors(form, fields)) return;
+      }
       region.focus();
-    } finally { button.disabled = false; button.removeAttribute('aria-busy'); button.textContent = 'Confirm & save'; }
+    } finally {
+      status.textContent = '';
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      if (form.dataset.stage === 'review') button.textContent = 'Confirm & save';
+    }
   }
 }
