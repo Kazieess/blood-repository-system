@@ -89,7 +89,14 @@ class InventoryAlertTest extends TestCase
         $this->transition($later, 'verify', 1)->assertOk();
         $this->transition($earlier, 'verify', 1)->assertOk();
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER')->assertJsonPath('meta.total', 2);
+        $this->getJson('/api/v1/inventory?status=pending&per_page=1')->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('available_total', 2)
+            ->assertJsonPath('available_by_type.O+', 2);
         $this->travelTo(CarbonImmutable::parse('2026-11-09T01:00:00Z'));
+        $this->getJson('/api/v1/inventory?status=available&blood_type=O%2B')->assertOk()
+            ->assertJsonPath('available_total', 1)
+            ->assertJsonPath('available_by_type.O+', 1);
         $this->transition($earlier, 'release', 2)->assertConflict();
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.reference', 'QA-LATER');
         $this->getJson('/api/v1/inventory?status=expired')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER');

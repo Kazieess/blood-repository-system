@@ -17,6 +17,24 @@ test('operations lists have semantic mobile cards as well as desktop records', (
   assert.ok(html.includes('<table>')); assert.ok(html.includes('ops-cards')); assert.ok(html.includes('<dt>State</dt>')); assert.ok(html.includes('Spoiled'));
 });
 
+test('inventory separates global stock shares from filtered records and flags expiry', () => {
+  const data = {
+    data: [{ id: '1', reference: 'QA-1', status: 'quarantined', expired: true, expires_at: '2026-11-09T00:00:00Z' }],
+    available_total: 3, available_by_type: { 'O+': 2, 'A-': 1 },
+    meta: { current_page: 1, last_page: 1, total: 1 },
+  };
+  const render = () => view.inventory({ data, params: new URLSearchParams('status=expired') }, false);
+  const html = render();
+  assert.match(html, /href="#\/inventory\?status=available&amp;blood_type=O%2B" aria-label="O\+, 2 available units"/);
+  assert.match(html, /max="3" value="2"/);
+  assert.match(html, /badge danger">Expired/);
+  assert.match(html, /Open unit QA-1/);
+  assert.match(html, /Clear filters/);
+  data.available_total = 0;
+  data.available_by_type = {};
+  assert.equal(render().match(/max="1" value="0"/g).length, 8);
+});
+
 test('inventory keeps filters reachable and expands them when the URL filters the list', () => {
   const data = { data: [], available_total: 2, meta: { current_page: 1, last_page: 1, total: 0 } };
   const render = query => view.inventory({ data, params: new URLSearchParams(query) }, true);

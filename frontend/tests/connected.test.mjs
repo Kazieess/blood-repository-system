@@ -54,6 +54,10 @@ globalThis.fetch = async (path, options = {}) => {
   throw new Error('Unexpected API path: ' + path);
 };
 const tick = () => new Promise(resolve => setTimeout(resolve, 10));
+async function waitForPage(text) {
+  const deadline = Date.now() + 3000;
+  while (!document.querySelector('main').textContent.includes(text) && Date.now() < deadline) await tick();
+}
 async function go(path) { browser.location.hash = '#/' + path; await tick(); }
 function click(selector) { const control = document.querySelector(selector); assert.ok(control, selector); control.click(); }
 function submit(selector, values = {}) {
@@ -70,7 +74,8 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' }); await tick();
   assert.equal(document.querySelector('#staff-email').value, 'staff@example.test'); assert.equal(document.querySelector('#staff-password').value, '');
   assert.match(document.querySelector('#login-email-error').textContent, /invalid/);
-  rejectLogin = false; submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' }); await tick();
+  rejectLogin = false; submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' });
+  await waitForPage('Workspace overview');
   assert.match(document.querySelector('main').textContent, /Workspace overview/);
   assert.match(document.querySelector('main').textContent, /Accessible donor records0/);
   await go('donors');
@@ -80,7 +85,7 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   submit('#server-donor', { name: 'Fictional Persisted Donor', municipality: 'Digos City', blood_type: 'O+' });
   assert.equal(document.querySelector('#server-donor').dataset.stage, 'review'); assert.equal(records.size, 0);
   click('[data-command="back-to-details"]'); assert.equal(document.querySelector('[name="name"]').value, 'Fictional Persisted Donor');
-  submit('#server-donor'); submit('#server-donor'); await tick();
+  submit('#server-donor'); submit('#server-donor'); await waitForPage('Fictional Persisted Donor');
   assert.equal(records.size, 1); assert.match(document.querySelector('main').textContent, /Fictional Persisted Donor/);
   assert.match(document.querySelector('main').textContent, /Nov 7, 2026, 2:30 AM PHT/);
   const first = [...records.values()][0];
@@ -113,8 +118,8 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.equal(document.activeElement, document.querySelector('#review-heading'));
   loseCreateReply = true; submit('#server-donor'); await tick();
   assert.equal(records.size, 2); assert.match(document.querySelector('.form-error').textContent, /could not be confirmed/);
-  submit('#server-donor'); await tick(); assert.equal(records.size, 2); assert.equal(creations.size, 2);
-  await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await tick();
+  submit('#server-donor'); await waitForPage('Uncertain Save'); assert.equal(records.size, 2); assert.equal(creations.size, 2);
+  await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await waitForPage('1 matching records');
   assert.match(browser.location.hash, /blood_type=B%2B/); assert.equal(document.querySelector('[name="q"]').value, 'Uncertain');
   assert.match(document.querySelector('main').textContent, /1 matching records/);
   await go('audit?q=donor.corrected'); click('[data-command="audit-details"]');

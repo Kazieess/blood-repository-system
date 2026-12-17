@@ -37,10 +37,46 @@ export function donations(state, canWrite) {
   const { donor, data, id, params } = state;
   return `<a class="back-link" href="#/donors/${e(id)}">Back to donor profile</a>${heading('RECORDED DONATIONS', donor.name, `${data.completed_count} recorded completed donations. Historical coverage may be incomplete.`, canWrite ? action('Record donation', 'donation-new', '', true) : '')}${notice('Each entry records an actual completed event from its documentary source. Counts do not establish eligibility or an approved donation interval.')}${wrap(filters(`donations/${id}`, input('from', 'From date', params.get('from'), 'date') + input('to', 'To date', params.get('to'), 'date') + select('status', 'State', [['', 'All states'], 'completed', 'voided'], params.get('status')), `donations/${id}`) + records(['Reference', 'Donation date', 'Collection location', 'State', 'Action'], data.data.map(item => [e(item.reference), e(item.donated_on), e(item.location), e(titleCase(item.status)), canWrite ? action('Correct / void', 'donation-edit', item.id) : 'Read only']), 'Recorded donation events') + paging(data, params, `donations/${id}`))}`;
 }
+function stockOverview({ available_total: total, available_by_type: counts }) {
+  const summary = notice(`Usable units across all inventory: ${total}. Includes verified, unexpired Available units linked to a completed donation.`);
+  if (!counts) return summary;
+  const links = bloodTypes.map(type => {
+    const count = counts[type] ?? 0;
+    return `<a href="#/inventory?status=available&amp;blood_type=${encodeURIComponent(type)}" aria-label="${type}, ${e(count)} available units">
+      <strong>${type}</strong><span>${e(count)}</span>
+      <meter aria-hidden="true" min="0" max="${e(total || 1)}" value="${e(count)}"></meter>
+    </a>`;
+  });
+  return `${summary}<nav aria-label="Available stock by blood type">
+    <p class="stock-caption">Bars show each type’s share of available stock. Select a type to replace the filters.</p>
+    <div class="stock-types">${links.join('')}</div>
+  </nav>`;
+}
+
 export function inventory(state, canWrite) {
   const { data, params } = state;
   const activeFilters = ['q', 'blood_type', 'status', 'component', 'location', 'expires_before'].filter(key => params.get(key)).length;
-  return `${heading('STAFF WORKSPACE', 'Blood inventory', 'Search by bag reference or filter units by state, location, and expiry. Staff determine suitability and release.', canWrite ? action('Register unit', 'unit-new', '', true) : '')}${notice(`Usable units across all inventory: ${data.available_total}. This total includes verified, unexpired units in the Available state linked to a completed donation. Filter by Available to see them in earliest-expiry order.`)}${wrap(`<details class="inventory-filters"${activeFilters ? ' open' : ''}><summary>Filter inventory${activeFilters ? ` (${activeFilters} active)` : ''}</summary>${filters('inventory', input('q', 'Exact bag reference', params.get('q'), 'search', 'maxlength="80"') + select('blood_type', 'Blood type', [['', 'All types'], ...bloodTypes.map(value => [value, value])], params.get('blood_type')) + select('status', 'State', [['', 'All states'], 'available', 'pending', 'quarantined', 'spoiled', 'expired', 'released', 'discarded'], params.get('status')) + input('component', 'Component', params.get('component'), 'text', 'maxlength="80"') + input('location', 'Location', params.get('location'), 'text', 'maxlength="100"') + input('expires_before', 'Expires before (PHT)', phtInput(params.get('expires_before')), 'datetime-local'))}</details>` + records(['Bag reference', 'Blood / component', 'Location', 'Expiry (PHT)', 'State', 'Record'], data.data.map(item => [e(item.reference), `${e(item.blood_type)} · ${e(item.component)}`, e(item.location), e(timestamp(item.expires_at)), `<span class="badge ${item.status === 'spoiled' ? 'danger' : 'muted'}">${e(titleCase(item.status))}${item.expired ? ' · Expired' : ''}</span>`, `<a class="button secondary" href="#/inventory/${e(item.id)}">Open unit</a>`]), 'Persistent blood inventory') + paging(data, params, 'inventory'))}`;
+  const fields = input('q', 'Exact bag reference', params.get('q'), 'search', 'maxlength="80"') +
+    select('blood_type', 'Blood type', [['', 'All types'], ...bloodTypes.map(value => [value, value])], params.get('blood_type')) +
+    select('status', 'State', [['', 'All states'], 'available', 'pending', 'quarantined', 'spoiled', 'expired', 'released', 'discarded'], params.get('status')) +
+    input('component', 'Component', params.get('component'), 'text', 'maxlength="80"') +
+    input('location', 'Location', params.get('location'), 'text', 'maxlength="100"') +
+    input('expires_before', 'Expires on or before (PHT)', phtInput(params.get('expires_before')), 'datetime-local');
+  const controls = `<details class="inventory-filters"${activeFilters ? ' open' : ''}><summary>Filter inventory${activeFilters ? ` (${activeFilters} active)` : ''}</summary>${filters('inventory', fields)}</details>
+    <div class="ops-links">
+      <strong>${e(data.meta.total)} matching units · Earliest expiry first</strong>
+      <a class="button secondary" href="#/inventory?status=available">All available</a>
+      <a class="button secondary" href="#/inventory?status=expired">Expired</a>
+      ${activeFilters ? '<a class="button secondary" href="#/inventory">Clear filters</a>' : ''}
+    </div>`;
+  const rows = data.data.map(item => [
+    e(item.reference), `${e(item.blood_type)} · ${e(item.component)}`, e(item.location),
+    `${e(timestamp(item.expires_at))}${item.expired ? ' <span class="badge danger">Expired</span>' : ''}`,
+    `<span class="badge ${item.status === 'spoiled' ? 'danger' : 'muted'}">${e(titleCase(item.status))}</span>`,
+    `<a class="button secondary" href="#/inventory/${e(item.id)}" aria-label="Open unit ${e(item.reference)}">Open unit</a>`,
+  ]);
+  const list = records(['Bag reference', 'Blood / component', 'Location', 'Expiry (PHT)', 'State', 'Record'], rows, 'Persistent blood inventory');
+  return `${heading('STAFF WORKSPACE', 'Blood inventory', 'Search by bag reference or filter units by state, location, and expiry. Staff determine suitability and release.', canWrite ? action('Register unit', 'unit-new', '', true) : '')}${stockOverview(data)}${wrap(controls + list + paging(data, params, 'inventory'))}`;
 }
 export function unit(state, canWrite) {
   const item = state.data.data;
