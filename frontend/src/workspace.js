@@ -11,6 +11,8 @@ if (!(main instanceof HTMLElement) || !(dialog instanceof HTMLDialogElement)) th
 let user = null; let currentDonor = null; let editingDonor = null; let latestConflict = null;
 let pendingKey = null; let initialValues = ''; let loadController; let generation = 0; let lastTrigger;
 let registryQuery = '';
+let sessionVersion = 0;
+let sessionChannel;
 let loadedAudit = []; let toastTimer; let renderedHash = ''; let loginBusy = false;
 const sectionLabels = { overview: 'Overview', donors: 'Donor registry', audit: 'Audit trail', guide: 'Workspace guide', ...operationLabels };
 const allowed = permission => view.has(user, permission);
@@ -66,9 +68,36 @@ function busy(form) { return Boolean(form?.querySelector('[aria-busy="true"]'));
 function isDirty() { const form = dialog.querySelector('#server-donor'); return Boolean(form && JSON.stringify(editor.formValues(form)) !== initialValues) || operations.isDirty(); }
 function resetEditor() { editingDonor = null; latestConflict = null; pendingKey = null; initialValues = ''; }
 function clearSession(message) {
+  sessionVersion++;
+  loginBusy = false;
+  clearTimeout(toastTimer);
+  document.querySelector('#toast').hidden = true;
+  document.querySelector('#toast-message').textContent = '';
   user = null; currentDonor = null; loadedAudit = []; generation += 1; loadController?.abort();
   operations.clear();
-  resetEditor(); lastTrigger = null; dialog.close(); dialog.innerHTML = ''; render(); if (message) toast(message);
+  resetEditor(); lastTrigger = null; dialog.close(); dialog.innerHTML = ''; render(false); if (message) toast(message);
+}
+function listenForSessionChanges() {
+  if (!window.BroadcastChannel || sessionChannel) return;
+  sessionChannel = new window.BroadcastChannel('blood-repository-session');
+  sessionChannel.onmessage = event => {
+    if (event.data !== 'signed-out' && event.data !== 'signed-in') return;
+    if (!user && event.data === 'signed-in' && main.querySelector('#server-login')) return;
+    clearSession('Your session changed in another tab. Sign in again to continue.');
+    if (location.hash !== '#/login') location.replace('#/login');
+  };
+}
+async function checkSession() {
+  const version = sessionVersion;
+  try {
+    const result = await api.me();
+    if (version !== sessionVersion) return;
+    user = result.data;
+    await render(false);
+  } catch (error) {
+    if (version !== sessionVersion) return;
+    clearSession(error.status === 401 ? '' : errorText(error));
+  }
 }
 async function render(focus = true) {
   operations.clear();
@@ -144,18 +173,32 @@ function closeRequested() {
   dialog.close();
 }
 async function refreshSession() {
+  const version = sessionVersion;
+  const requestId = generation;
+  const accountDialog = dialog.querySelector('[data-command="refresh-session"]');
   try {
-    const result = await api.me(); user = result.data; dialog.close(); await render(); toast('Your account access has been refreshed.');
-  } catch (error) { if (error.status === 401 || error.status === 419) clearSession('Your session ended. Sign in again.'); else toast(errorText(error)); }
+    const result = await api.me();
+    if (version !== sessionVersion || requestId !== generation || (dialog.open && !accountDialog?.isConnected)) return;
+    user = result.data; dialog.close(); await render();
+    if (version === sessionVersion) toast('Your account access has been refreshed.');
+  } catch (error) {
+    if (version !== sessionVersion) return;
+    if (error.status === 401 || error.status === 419) clearSession('Your session ended. Sign in again.');
+    else toast(errorText(error));
+  }
 }
 async function loadLatest(trigger) {
   const form = dialog.querySelector('#server-donor'); if (!form?.dataset.id || busy(dialog)) return;
   trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
   try {
-    const result = await api.donor(form.dataset.id); latestConflict = result.data;
+    const result = await api.donor(form.dataset.id);
+    if (!form.isConnected) return;
+    latestConflict = result.data;
     if (!latestConflict.can_update) { clearSession('Your access changed. Sign in again before continuing.'); return; }
     editor.showComparison(form, latestConflict, editor.formValues(form));
-  } catch (error) { if (error.status === 401 || error.status === 419) clearSession('Your session ended. Sign in again.'); else form.querySelector('.form-error').textContent = errorText(error); }
+  } catch (error) {
+    if (form.isConnected) handleDonorError(error, form);
+  }
   finally { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
 }
 function applyLatest() {
@@ -199,21 +242,42 @@ async function command(trigger) {
     }
     case 'logout':
       if (busy(dialog)) return; trigger.disabled = true;
-      try { await api.logout(); clearSession('Signed out.'); location.hash = '#/login'; }
+      try {
+        await api.logout();
+        sessionChannel?.postMessage('signed-out');
+        clearSession('Signed out.'); location.replace('#/login');
+      }
       catch (error) { if (error.status === 401 || error.status === 419) clearSession('Your session has ended.'); else toast(errorText(error)); }
       finally { trigger.disabled = false; } break;
   }
 }
 async function submitLogin(form) {
+  const version = sessionVersion;
   if (loginBusy) return; loginBusy = true; const button = form.querySelector('[type="submit"]'); button.disabled = true; button.setAttribute('aria-busy', 'true');
   const region = form.querySelector('.form-error'); editor.resetErrors(form);
   try {
-    const values = Object.fromEntries(new FormData(form)); const result = await api.login(values.email, values.password); user = result.data; form.reset();
+    const values = Object.fromEntries(new FormData(form)); const result = await api.login(values.email, values.password);
+    if (version !== sessionVersion) return;
+    user = result.data; form.reset();
+    sessionChannel?.postMessage('signed-in');
     const target = route(); if (!location.hash || target.section === 'login' || target.section === 'access') navigate('overview'); else await render();
   } catch (error) {
     region.textContent = errorText(error); editor.showFieldErrors(form, error.errors ?? {});
     form.elements.namedItem('password').value = ''; region.tabIndex = -1; region.focus();
-  } finally { loginBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
+  } finally { if (version === sessionVersion) loginBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
+}
+function handleDonorError(error, form) {
+  if ([401, 419].includes(error.status)) {
+    clearSession('Your session expired. Sign in again before saving.');
+  } else if ([403, 404].includes(error.status)) {
+    dialog.close();
+    resetEditor();
+    dialog.innerHTML = '';
+    render();
+    toast('Access changed. Check the latest record before continuing.');
+  } else {
+    form.querySelector('.form-error').textContent = errorText(error);
+  }
 }
 async function submitDonor(form) {
   if (busy(form) || form.dataset.stage === 'conflict' || !form.querySelector('#discard-panel').hidden) return;
@@ -224,10 +288,13 @@ async function submitDonor(form) {
   try {
     form.querySelector('.workspace-form-status').textContent = 'Saving donor record…';
     const result = form.dataset.id ? await api.updateDonor(form.dataset.id, values) : await api.createDonor(values, pendingKey);
+    if (!form.isConnected) return;
     resetEditor(); dialog.close(); navigate(`donors/${encodeURIComponent(result.data.id)}`); toast('Saved to the database.');
   } catch (error) {
-    if (error.status === 401 || error.status === 419) { clearSession('Your session expired. Sign in again before saving.'); return; }
-    const region = form.querySelector('.form-error'); region.textContent = errorText(error);
+    if (!form.isConnected) return;
+    handleDonorError(error, form);
+    if (!form.isConnected) return;
+    const region = form.querySelector('.form-error');
     if (error.status === 409 && form.dataset.id) editor.showConflict(form);
     else if (error.status === 409) { region.textContent += ' This registration reference was already used. Check the registry before starting another registration.'; region.focus(); }
     else if (error.status === 422) { editor.showDetails(form); if (!editor.showFieldErrors(form, error.errors ?? {})) region.focus(); }
@@ -246,6 +313,11 @@ dialog.addEventListener('click', event => {
   }
 });
 document.addEventListener('click', event => {
+  if (event.target.closest?.('.skip-link[href="#main"]')) {
+    event.preventDefault();
+    main.focus();
+    return;
+  }
   const reset = event.target.closest?.('form[data-filter-form] a[href]');
   if (reset && reset.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
@@ -296,6 +368,7 @@ document.addEventListener('submit', event => {
 });
 dialog.addEventListener('cancel', event => { if (busy(dialog) || isDirty()) { event.preventDefault(); closeRequested(); } });
 dialog.addEventListener('close', () => {
+  if (dialog.open) return;
   operations.closed();
   resetEditor(); dialog.innerHTML = ''; if (lastTrigger?.isConnected) lastTrigger.focus(); lastTrigger = null;
   if (user && location.hash !== renderedHash) render();
@@ -308,6 +381,16 @@ function networkStatus() {
 }
 window.addEventListener('offline', networkStatus);
 window.addEventListener('online', () => { networkStatus(); toast('Connection restored. Retry or refresh the current view when ready.'); });
-networkStatus(); hydrate();
-try { const result = await api.me(); user = result.data; await render(false); }
-catch (error) { user = null; await render(false); if (error.status !== 401) toast(errorText(error)); }
+window.addEventListener('pagehide', () => {
+  sessionChannel?.close();
+  sessionChannel = null;
+  clearSession();
+  main.replaceChildren();
+});
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  listenForSessionChanges();
+  checkSession();
+});
+networkStatus(); hydrate(); listenForSessionChanges();
+await checkSession();
