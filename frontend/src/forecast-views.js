@@ -19,5 +19,17 @@ export function releaseForecast({ data: response }) {
   const evaluation = data.evaluation || {};
   const history = Array.isArray(data.history) ? data.history : [];
   const selected = evaluation.selected_method === 'ridge' ? 'Trained ridge regression' : evaluation.selected_method === 'baseline' ? 'Recent-average baseline' : data.model?.name || 'Recorded model';
-  return intro + limits + panel(`<h2>${e(scope.blood_type)} · ${e(scope.component)} · ${e(scope.location)}</h2><dl class="details-grid"><div><dt>Generated</dt><dd>${e(timestamp(data.generated_at))}</dd></div><div><dt>History through (Philippine date)</dt><dd>${e(data.cutoff_date)}</dd></div><div><dt>Selected method</dt><dd>${e(selected)}</dd></div><div><dt>Model version</dt><dd>${e(data.model?.version)}</dd></div></dl>`) + panel(`<h2>Next seven days</h2><p>Estimates are in units. Decimal values express an expected count, not part of a physical blood unit.</p>${records(['Date (Philippine time)', 'Estimated released units'], data.forecast.map(row => [e(row.date), number(row.units)]), 'Seven-day recorded release estimates')}`) + panel(`<h2>Historical evaluation</h2><p>Mean absolute error (MAE) is the average error in units on later historical dates. Lower is better. This comparison supports method selection; it does not guarantee future performance.</p><dl class="details-grid"><div><dt>Trained model MAE</dt><dd>${number(evaluation.model_mae)}</dd></div><div><dt>Baseline MAE</dt><dd>${number(evaluation.baseline_mae)}</dd></div><div><dt>Evaluation dates</dt><dd>${e(evaluation.validation_from)} to ${e(evaluation.validation_to)}</dd></div></dl>`) + panel(`<h2>Recent recorded releases</h2>${records(['Date (Philippine time)', 'Recorded units'], history.map(row => [e(row.date), number(row.units)]), 'Recent aggregate recorded releases')}`);
+  const total = data.forecast.reduce((sum, row) => sum + row.units, 0);
+  const peak = Math.max(...data.forecast.map(row => row.units));
+  const chart = panel(`<h2>Next seven days</h2>
+    <p class="forecast-total">Estimated releases · <strong>${number(total)} units</strong> over seven days</p>
+    <p>Daily estimates use Philippine dates. Decimals express expected counts. Bars compare days against the largest daily estimate.</p>
+    <ol class="forecast-series">${data.forecast.map(row => `<li>
+      <span>${e(row.date)}</span>
+      <meter aria-hidden="true" min="0" max="${peak || 1}" value="${row.units}"></meter>
+      <strong>${number(row.units)} <span class="sr-only">units</span></strong>
+    </li>`).join('')}</ol>`);
+  return intro + limits + panel(`<h2>${e(scope.blood_type)} · ${e(scope.component)} · ${e(scope.location)}</h2><dl class="details-grid"><div><dt>Generated</dt><dd>${e(timestamp(data.generated_at))}</dd></div><div><dt>History through (Philippine date)</dt><dd>${e(data.cutoff_date)}</dd></div><div><dt>Selected method</dt><dd>${e(selected)}</dd></div><div><dt>Model version</dt><dd>${e(data.model?.version)}</dd></div></dl>`)
+    + chart
+    + panel(`<h2>Historical evaluation</h2><p>Mean absolute error (MAE) is the average error in units on later historical dates. Lower is better. This comparison supports method selection. It does not guarantee future performance.</p><dl class="details-grid"><div><dt>Trained model MAE</dt><dd>${number(evaluation.model_mae)}</dd></div><div><dt>Baseline MAE</dt><dd>${number(evaluation.baseline_mae)}</dd></div><div><dt>Evaluation dates</dt><dd>${e(evaluation.validation_from)} to ${e(evaluation.validation_to)}</dd></div></dl>`) + panel(`<h2>Recent recorded releases</h2>${records(['Date (Philippine time)', 'Recorded units'], history.map(row => [e(row.date), number(row.units)]), 'Recent aggregate recorded releases')}`);
 }

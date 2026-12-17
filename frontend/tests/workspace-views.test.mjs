@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { overview, registry, profile, auditDetails, timestamp, pager } from '../src/workspace-ui.js';
 
+test('recent donor statistics stay scoped to visible records and missing counts stay unknown', () => {
+  const staff = { permissions: ['donors.read'] };
+  const result = { meta: { total: 400 }, data: [0, 3].map((donation_count, id) => ({ id, donation_count, name: 'QA' })) };
+  const html = overview(staff, result, null);
+  assert.match(html, /1 of 2/);
+  assert.match(html, /Completed donations for this group: <strong>3/);
+  assert.match(html, /href="#\/donation-reports"/);
+  delete result.data[0].donation_count;
+  const unknown = overview(staff, result, null);
+  assert.doesNotMatch(unknown, /Completed donations for this group/);
+  assert.match(unknown, /Count unavailable/);
+});
+
 test('overview uses server totals rather than the size of the recent-record page', () => {
   const user = { name: 'Fictional', role: 'Coordinator', permissions: ['donors.read'] };
   const html = overview(user, { data: [], meta: { total: 417 } }, null);
