@@ -36,7 +36,7 @@ class InventoryController extends Controller
         $input = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'blood_type' => ['nullable', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])], 'component' => ['nullable', 'string', 'max:80'], 'location' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['pending', 'available', 'quarantined', 'spoiled', 'released', 'discarded', 'expired'])], 'expires_before' => ['nullable', 'date'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:1,50']]);
         $query = BloodUnit::query();
         foreach (['blood_type', 'component', 'location'] as $field) {
-            if (! empty($input[$field])) {
+            if (isset($input[$field])) {
                 $query->where($field, $input[$field]);
             }
         }

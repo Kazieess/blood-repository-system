@@ -27,7 +27,7 @@ class DonorController extends Controller
         ]);
         $query = Donor::visibleTo($request->user());
 
-        if (! empty($input['q'])) {
+        if (isset($input['q'])) {
             $term = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $input['q']);
             $query->where(function ($query) use ($term): void {
                 $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.$term.'%'])
@@ -46,7 +46,10 @@ class DonorController extends Controller
     public function show(Request $request, string $donor): DonorResource
     {
         Gate::authorize('viewAny', Donor::class);
-        $record = Donor::visibleTo($request->user())->findOrFail($donor);
+        $record = Donor::visibleTo($request->user())
+            ->withCount(['donations as completed_donation_count' => fn ($query) => $query->where('status', 'completed')])
+            ->with(['assignments' => fn ($query) => $query->where('user_id', $request->user()->id)->where('active', true)])
+            ->findOrFail($donor);
         Gate::authorize('view', $record);
 
         return new DonorResource($record);

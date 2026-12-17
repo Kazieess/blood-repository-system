@@ -42,6 +42,10 @@ List routes commonly return `data` plus `meta` for pagination. Use endpoint-spec
 
 ## Stock and filter behavior
 
+- Report responses use `meta.total` for the number of matching groups and `meta.filtered_quantity` for the sum across those groups. Inventory counts include all matching states. Donation events include voided events when present. Use the state breakdown to distinguish those from completed events. The page subtotal covers only the rows displayed.
+- Donor and staff search treats percent and underscore as literal characters. The search string `0` is a real filter.
+- SQLite snapshot creation checks the stored encrypted file before reporting completion. A retry with the same key checks its size and checksum. A missing or changed file returns HTTP 409. Investigate the run before creating a new backup. An isolated restore still requires its own integrity checks.
+
 - `GET /api/v1/inventory/{unit}` includes `data.allowed_actions` for the signed-in staff member. An empty list means no stock transition is offered. Refresh after a conflict. Laravel checks the unit again under lock when saving.
 - Inventory and expiry reports accept `blood_type`. Donation reports and donation exports reject that filter with HTTP 422. Date ranges are inclusive Philippine dates. Apply changes before exporting. A CSV queries the current matching groups across pages, so concurrent changes can affect the results.
 - `GET /api/v1/public/availability` includes `checked_at` in UTC. Use the difference between `valid_until` and `checked_at`, deduct request time and remove counts at expiry. Only the available state may show stock or contact details. Older responses without the check time fall back to the device clock.

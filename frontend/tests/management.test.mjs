@@ -27,7 +27,13 @@ test('connected management reviews publications and accounts without exposing pa
  const fill=(n,v)=>{document.querySelector('[name="'+n+'"]').value=v};
  const submit=async()=>{document.querySelector('.operation-form').requestSubmit();await new Promise(r=>setTimeout(r,20))};
  await import('../src/workspace.js'); await wait(()=>document.querySelector('[data-op="staff-new"]'));
- click('[data-op="staff-new"]');fill('name','QA Staff');fill('email','staff@example.test');fill('password','Fictional-Password9!');fill('password_confirmation','Fictional-Password9!');fill('current_password','Administrator9!');fill('reason','Fictional account');
+ click('[data-op="staff-new"]');assert.equal(document.querySelector('[name="role"]').value, '');
+ fill('role','Red Cross Personnel');fill('name','QA Staff');fill('email','staff@example.test');fill('password','Fictional-Password9!');fill('password_confirmation','Fictional-Password9!');fill('current_password','Administrator9!');fill('reason','Fictional account');
+ fill('password_confirmation','Different-Password9!');
+ await submit();
+ assert.equal(document.activeElement, document.querySelector('[name="password_confirmation"]'));
+ assert.equal(writes.length, 0);
+ fill('password_confirmation','Fictional-Password9!');
  await submit();assert.equal(writes.length,0);assert.ok(!document.querySelector('.ops-review').textContent.includes('Fictional-Password9!'));assert.ok(!document.querySelector('.ops-review').textContent.includes('Administrator9!'));
  await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(users.length,1);assert.equal(document.querySelector('#record-dialog').innerHTML,'');
  browser.location.hash='#/publications';await wait(()=>document.querySelector('[data-op="publication-new"]'));

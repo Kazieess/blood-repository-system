@@ -63,6 +63,10 @@ class BackupStore
         if ($existing = BackupRun::find($id)) {
             abort_unless($existing->actor_id === $actor && hash_equals($existing->request_hash, $hash) && $existing->status === 'completed', 409, 'Check the existing backup run before starting another.');
 
+            $path = $this->artifact($existing);
+            abort_unless(is_file($path) && File::size($path) === (int) $existing->bytes
+                && hash_equals($existing->checksum, hash_file('sha256', $path)), 409, 'The stored snapshot could not be verified.');
+
             return $existing;
         }
         abort_if(empty(config('app.key')), 422, 'An application key is required.');
@@ -78,11 +82,14 @@ class BackupStore
             $plaintext = File::get($temporary);
             $envelope = json_encode(['format' => 1, 'created_at' => now()->toISOString(), 'key_fingerprint' => hash('sha256', config('app.key')), 'manifest' => $manifest, 'database' => base64_encode($plaintext)], JSON_THROW_ON_ERROR);
             $encrypted = Crypt::encryptString($envelope);
-            if (File::put($this->artifact($run), $encrypted, true) !== strlen($encrypted)) {
+            $path = $this->artifact($run);
+            $checksum = hash('sha256', $encrypted);
+            if (File::put($path, $encrypted, true) !== strlen($encrypted)
+                || ! hash_equals($checksum, hash_file('sha256', $path))) {
                 throw new RuntimeException('Could not store encrypted backup.');
             }
-            DB::transaction(function () use ($run, $encrypted, $actor, $requestId): void {
-                $run->update(['status' => 'completed', 'bytes' => strlen($encrypted), 'checksum' => hash('sha256', $encrypted), 'completed_at' => now()]);
+            DB::transaction(function () use ($run, $encrypted, $checksum, $actor, $requestId): void {
+                $run->update(['status' => 'completed', 'bytes' => strlen($encrypted), 'checksum' => $checksum, 'completed_at' => now()]);
                 $this->audit($actor, 'backup.completed', $run->id, $requestId);
             });
         } catch (\Throwable $exception) {
@@ -102,6 +109,7 @@ class BackupStore
 
     public function restoreCopy(BackupRun $run, ?int $actor, string $requestId): array
     {
+        abort_unless(DB::connection()->getDriverName() === 'sqlite', 422);
         abort_unless($run->status === 'completed', 409);
         $artifact = $this->artifact($run);
         if (! File::exists($artifact) || File::size($artifact) > config('repository.backup_max_bytes') * 3) {
@@ -116,7 +124,7 @@ class BackupStore
             throw new RuntimeException('Backup key/format verification failed.');
         }
         $bytes = base64_decode($envelope['database'], true);
-        if ($bytes === false || ! str_starts_with($bytes, "SQLite format 3\0")) {
+        if ($bytes === false || strlen($bytes) > config('repository.backup_max_bytes') || ! str_starts_with($bytes, "SQLite format 3\0")) {
             throw new RuntimeException('Snapshot format verification failed.');
         }
         $copyId = (string) Str::uuid();

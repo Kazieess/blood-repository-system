@@ -112,6 +112,11 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   await go('inventory'); assert.match(document.querySelector('main h1').textContent, /Blood inventory/);
   assert.match(document.querySelector('main').textContent, /across all inventory: 0.*linked to a completed donation/);
   click('[data-op="unit-new"]'); assert.equal(document.querySelector('[name="blood_type"]').value, ''); fill('blood_type', 'O+'); fill('reference', 'QA-BAG-001'); fill('component', 'Fictional component'); fill('location', 'Fictional store'); fill('collected_at', '2026-11-01T10:00'); fill('expires_at', '2026-11-20T10:00'); fill('reason', 'Fictional source record');
+  fill('expires_at', '2026-11-01T10:00');
+  await submit();
+  assert.equal(document.querySelector('[name="expires_at"]').getAttribute('aria-invalid'), 'true');
+  assert.equal(units.length, 0);
+  fill('expires_at', '2026-11-20T10:00');
   await submit(); assert.equal(units.length, 0);
   click('#record-dialog [data-op="close"]'); await submit();
   assert.equal(units.length, 0, 'discard decision must not submit a reviewed unit');

@@ -20,6 +20,11 @@ test('recovery explains disabled mail and submits a token without retaining it i
  };
  browser.document.body.innerHTML='<main id="main" tabindex="-1"></main>';browser.location.hash='#token=fictional-token&email=qa%40example.test';await import('../src/recovery.js?token');await wait(()=>document.querySelector('.recovery-form'));
  assert.equal(recoveryStatusReads.length, 0);
+ document.querySelector('[name="password"]').value = 'Fictional-Password9!';
+ document.querySelector('[name="password_confirmation"]').value = 'Other-Password9!';
+ document.querySelector('form').requestSubmit();
+ assert.equal(document.activeElement, document.querySelector('[name="password_confirmation"]'));
+ assert.equal(writes.length, 0);
  assert.equal(browser.location.hash,'');document.querySelector('[name="password"]').value='Fictional-Password9!';document.querySelector('[name="password_confirmation"]').value='Fictional-Password9!';document.querySelector('form').requestSubmit();await wait(()=>document.querySelector('#recovery-result'));
  assert.equal(writes.at(-1).token,'fictional-token');assert.equal(document.querySelector('[type="password"]'),null);await browser.close();
 });

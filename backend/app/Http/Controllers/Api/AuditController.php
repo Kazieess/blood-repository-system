@@ -19,7 +19,7 @@ class AuditController extends Controller
         ]);
         $query = AuditLog::with('actor:id,name');
 
-        if (! empty($input['q'])) {
+        if (isset($input['q'])) {
             $query->where(function ($query) use ($input): void {
                 $query->where('action', $input['q'])->orWhere('subject_id', $input['q'])->orWhere('request_id', $input['q']);
             });

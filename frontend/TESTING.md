@@ -29,6 +29,15 @@ For a manual walkthrough, run `npm.cmd run practice:settings`, choose a practice
 - [ ] Use Tab and Enter to navigate links. At 320, 390, 768, 1024, 1280 and 1440 CSS pixels check that actions remain reachable. Check 200% zoom and verify the daily values are readable without interpreting bar colors.
 - [ ] Sign out, close the private window and stop the terminal with Ctrl+C.
 
+### Checks on physical devices
+
+Use an approved test instance with fictional records. The practice server binds to loopback and cannot be opened from a different phone. Keep it private. Record the device, OS, browser, screen reader and actual result for each check.
+
+- [ ] On a phone, rotate between portrait and landscape while filtering the registry. Confirm the active filters and profile return link remain usable.
+- [ ] With VoiceOver or TalkBack, open the unit form. Try an expiry equal to collection time. Check that focus moves to the expiry field, the error is announced and correction preserves other entries.
+- [ ] Enlarge text, review the overview controls and compare the report total with the page subtotal. Verify the filters, CSV control and pagination remain reachable.
+- [ ] Use a keyboard to reach the main content, open a dialog, cancel and return to the trigger. Confirm that the focus indicator remains visible.
+
 ## 2. Open the project folder
 
 Open a PowerShell terminal in VS Code, or use your existing PowerShell window. Enter:

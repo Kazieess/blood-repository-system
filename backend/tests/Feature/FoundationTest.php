@@ -133,6 +133,42 @@ class FoundationTest extends TestCase
         }
     }
 
+    public function test_maximum_registry_page_batches_access_and_donation_queries(): void
+    {
+        $user = $this->staff();
+        Donor::factory()->count(51)->create(['created_by' => $user->id, 'updated_by' => $user->id]);
+        $this->actingAs($user, 'web');
+        DB::enableQueryLog();
+        try {
+            $page = $this->getJson('/api/v1/donors?per_page=50')->assertOk()
+                ->assertJsonCount(50, 'data')->assertJsonPath('meta.total', 51);
+            $reads = collect(DB::getQueryLog())->pluck('query');
+            $this->assertCount(1, $reads->filter(fn ($sql) => str_contains($sql, 'donations')));
+            $this->assertLessThanOrEqual(3, $reads->filter(fn ($sql) => str_contains($sql, 'donor_assignments'))->count());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $last = $this->getJson('/api/v1/donors?per_page=50&page=2')->assertOk()->assertJsonCount(1, 'data');
+        $this->assertNotContains($last->json('data.0.id'), array_column($page->json('data'), 'id'));
+    }
+
+    public function test_profile_reuses_assignment_checks_and_completed_counts(): void
+    {
+        $user = $this->staff();
+        $donor = Donor::factory()->create(['created_by' => $user->id, 'updated_by' => $user->id, 'name' => 'QA Zero', 'municipality' => 'QA City']);
+        $this->actingAs($user, 'web')->getJson('/api/v1/donors?q=0')->assertOk()->assertJsonPath('meta.total', 0);
+        DB::enableQueryLog();
+        try {
+            $this->getJson('/api/v1/donors/'.$donor->id)->assertOk()->assertJsonPath('data.donation_count', 0);
+            $reads = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'donor_assignments'));
+            $this->assertCount(2, $reads);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
     public function test_search_filters_and_pagination_remain_inside_the_authorized_scope(): void
     {
         $user = $this->staff();

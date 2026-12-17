@@ -233,7 +233,7 @@ export class WorkspaceOperations {
     }
     if (op === 'publication-withdraw') { this.open('Withdraw public snapshot', view.notice('The latest snapshot will become unavailable. Older snapshots are not republished.') + view.reason(), { kind: 'withdraw', item, state }, trigger); return; }
     if (op === 'staff-new' || op === 'staff-edit') {
-      const fields = view.input('name', 'Staff display name', item?.name, 'text', 'required minlength="2" maxlength="120"') + (item ? view.notice('Email: ' + item.email) : view.input('email', 'Staff email', '', 'email', 'required maxlength="255"')) + view.select('role', 'Authorized role', state.data.roles.map(value => [value, value]), item?.role) + (item ? view.checkbox('active', 'Account active', item.active) : view.input('password', 'Initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + view.input('password_confirmation', 'Confirm initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"')) + view.input('current_password', 'Your current administrator password', '', 'password', 'required autocomplete="current-password"') + view.reason() + view.notice('A password needs 12+ characters, uppercase and lowercase letters, a number and a symbol. Changing access removes donor assignments; Red Cross Administrators must grant any new assignments explicitly.');
+      const fields = view.input('name', 'Staff display name', item?.name, 'text', 'required minlength="2" maxlength="120"') + (item ? view.notice('Email: ' + item.email) : view.input('email', 'Staff email', '', 'email', 'required maxlength="255"')) + view.select('role', 'Authorized role', [['', 'Choose a role'], ...state.data.roles.map(value => [value, value])], item?.role, 'required') + (item ? view.checkbox('active', 'Account active', item.active) : view.input('password', 'Initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + view.input('password_confirmation', 'Confirm initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"')) + view.input('current_password', 'Your current administrator password', '', 'password', 'required autocomplete="current-password"') + view.reason() + view.notice('A password needs 12+ characters, uppercase and lowercase letters, a number and a symbol. Changing access removes donor assignments; Red Cross Administrators must grant any new assignments explicitly.');
       this.open(item ? 'Update staff account' : 'Create staff account', fields, { kind: 'staff', item, state }, trigger); return;
     }
     if (op === 'donation-new' || op === 'donation-edit') {
@@ -349,12 +349,24 @@ export class WorkspaceOperations {
     resetErrors(form);
     if (form.dataset.stage === 'entry') {
       const errors = {};
+      const fields = form.elements;
+      if (this.formState.kind === 'staff' && fields.namedItem('password_confirmation')
+          && fields.namedItem('password').value !== fields.namedItem('password_confirmation').value) {
+        errors.password_confirmation = ['Enter the same password in both fields.'];
+      }
+      if (this.formState.kind === 'unit'
+          && toInstant(fields.namedItem('expires_at').value) <= toInstant(fields.namedItem('collected_at').value)) {
+        errors.expires_at = ['Enter an expiry later than the collection time.'];
+      }
       if (this.formState.kind === 'transition' && form.elements.namedItem('action').value === 'verify'
           && !form.elements.namedItem('verification_confirmed')?.checked) {
         errors.verification_confirmed = ['Confirm the recorded verification before reviewing.'];
       }
       for (const field of form.querySelectorAll('input[type="text"][required], textarea[required]')) {
-        if (!field.disabled && !field.value.trim()) errors[field.name] = ['Enter a value other than spaces.'];
+        if (field.disabled) continue;
+        const length = field.value.trim().length;
+        if (!length) errors[field.name] = ['Enter a value other than spaces.'];
+        else if (length < field.minLength) errors[field.name] = [`Enter at least ${field.minLength} characters excluding leading and trailing spaces.`];
       }
       if (Object.keys(errors).length) {
         region.textContent = 'Check the highlighted entries before reviewing.';

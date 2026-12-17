@@ -33,6 +33,17 @@ class StaffSecurityTest extends TestCase
         $this->withSession(['account_session_version' => $user->fresh()->session_version]);
     }
 
+    public function test_staff_search_treats_wildcards_and_zero_literally(): void
+    {
+        $admin = $this->staff();
+        $admin->update(['name' => 'Operator', 'email' => 'qa@example.test']);
+        $this->signIn($admin);
+        foreach (['0', '%25', '_'] as $term) {
+            $this->getJson('/api/v1/staff?q='.$term)->assertOk()->assertJsonPath('meta.total', 0);
+        }
+        $this->getJson('/api/v1/staff?q=Operator')->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
     public function test_account_creation_is_reauthenticated_retry_safe_and_private(): void
     {
         $admin = $this->staff();
