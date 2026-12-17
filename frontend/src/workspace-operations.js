@@ -188,13 +188,21 @@ export class WorkspaceOperations {
     }
     if (op === 'back') { this.entryStep(this.context.dialog.querySelector('form')); return; }
     if (op === 'reconcile' || op === 'acknowledge') {
+      const active = this.state;
+      if (!active) return;
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
       const body = op === 'acknowledge' ? { condition: this.record(trigger.dataset.id).condition } : {};
-      try { await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body }); this.stopAlerts(); await this.context.refresh(); this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.'); }
-      catch (error) {
+      try {
+        await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body });
+        if (active !== this.state || !this.context.user()) return;
+        this.stopAlerts();
+        await this.context.refresh();
+        if (this.context.user()) this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.');
+      } catch (error) {
+        if (active !== this.state || !this.context.user()) return;
         if (op !== 'acknowledge' || error.status !== 409) throw error;
         await this.context.refresh();
-        this.context.toast('The alert changed. Review its current condition.');
+        if (this.context.user()) this.context.toast('The alert changed. Review its current condition.');
       } finally { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
       return;
     }
@@ -274,11 +282,13 @@ export class WorkspaceOperations {
     }
     if (op === 'clinical-history') {
       trigger.disabled = true;
+      const paging = this.context.dialog.contains(trigger);
       try {
         const page = Math.max(1, Number(trigger.dataset.page) || 1);
         const response = await get(`/donors/${enc(state.id)}/clinical/${enc(state.category)}/${enc(item.id)}/history?page=${page}`);
         if (this.state !== state || !this.context.user()) return;
         const wasOpen = this.context.dialog.open;
+        if (wasOpen !== paging || (paging && !this.context.dialog.contains(trigger))) return;
         if (!wasOpen) this.context.remember(trigger);
         const pageButton = (label, number) => `<button class="button secondary" type="button" data-op="clinical-history" data-id="${e(item.id)}" data-page="${number}">${label}</button>`;
         this.context.dialog.innerHTML = `<div class="dialog-heading"><h2 id="record-title">Restricted revision history</h2>${view.action('Close', 'close')}</div><p>Showing ${response.data.length} of ${response.meta.total} revisions · Page ${response.meta.current_page}.</p>${response.data.map(row => `<section class="ops-history"><h3>Version ${row.version} · ${e(view.titleCase(row.snapshot.status))}</h3><p>${e(row.snapshot.source_reference)} · ${e(timestamp(row.snapshot.observed_at))}</p><p>${e(row.snapshot.reason)}</p>${view.clinicalValues(row.snapshot.payload)}</section>`).join('')}<nav class="ops-actions" aria-label="Revision pages">${response.meta.current_page > 1 ? pageButton('Newer revisions', response.meta.current_page - 1) : ''}${response.meta.current_page < response.meta.last_page ? pageButton('Older revisions', response.meta.current_page + 1) : ''}</nav>`;
@@ -371,6 +381,7 @@ export class WorkspaceOperations {
       this.context.dialog.close();
       if (['unit', 'transition', 'rule'].includes(current.kind)) this.stopAlerts();
       if (current.kind === 'unit') this.context.navigate(`inventory/${result.data.id}`); else await this.context.refresh();
+      if (!this.context.user()) return;
       this.context.toast(current.kind === 'restore' ? `Isolated copy verified: ${result.data.copy_id}` : 'Saved and confirmed by the server.');
     } catch (error) {
       if (this.formState !== current || !this.context.user()) return;

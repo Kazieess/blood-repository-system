@@ -153,7 +153,8 @@ Use the same signed-in browser session. Tabs share login state, but each form re
 
 - [ ] Open browser developer tools, Network, and select Offline. Navigate or refresh a workspace page. Expected: offline/error feedback, with no invented successful response. Return to Online afterward and retry.
 - [ ] On a fictional registration form, enter a draft, review it, go offline and attempt a save. Expected: no success claim; entries remain in the dialog. Restore connectivity and retry the unchanged entry. Expected: one saved registration. If the original request may have reached the server, check the registry before starting another registration.
-- [ ] To test session invalidation, leave the donor registry open in tab A and sign out in tab B. Navigate or refresh in tab A. Expected: the next protected request returns to sign-in and clears private page/dialog content. Clearing is request-driven, not a claim of immediate cross-tab synchronization.
+- [ ] Use two workspace tabs in the same browser profile and origin. Open a fictional donor editor in tab A and sign out in tab B. With BroadcastChannel support, tab A should clear the profile and editor and return to sign-in without another click. Unsaved entries are discarded when the session ends. Without channel support, check that the next protected request clears the session. Separate browser profiles do not share this notification.
+- [ ] Leave a signed-in workspace via Public home. Sign out in another tab and use browser Back. Confirm that the workspace checks the session again and keeps private content hidden. Use the keyboard skip link to focus the main content without changing the current workspace section.
 
 Requests have a 15-second deadline. The automated suite covers an uncertain registration response and reuse of its original idempotency key; simply going offline does not reproduce every possible interrupted-response condition. No write is automatically retried.
 

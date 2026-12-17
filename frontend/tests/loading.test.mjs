@@ -75,6 +75,63 @@ test('authenticated workspace renders its initial page without a CSRF round trip
   } finally { browser.dispatchEvent(new browser.Event('pagehide')); await browser.close(); }
 });
 
+test('workspace clears private state across tabs, late refreshes and history restores', async () => {
+  const browser = setup();
+  const { document } = browser;
+  document.write((await readFile(new URL('../connected.html', import.meta.url), 'utf8')).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]+>/g, ''));
+  let channel;
+  class TestChannel {
+    constructor() { channel = this; }
+    close() { this.closed = true; }
+  }
+  Object.defineProperty(browser, 'BroadcastChannel', { value: TestChannel });
+  const account = { id: 42, name: 'Private QA account', email: 'qa@example.test', permissions: [] };
+  let resolveRefresh;
+  let reads = 0;
+  globalThis.fetch = async path => {
+    assert.equal(path, '/api/v1/me');
+    reads++;
+    if (reads === 2) return new Promise(resolve => { resolveRefresh = resolve; });
+    if (reads === 4) return new Response('{}', { status: 401 });
+    return reply({ data: account });
+  };
+  const restore = async () => {
+    const event = new browser.Event('pageshow');
+    Object.defineProperty(event, 'persisted', { value: true });
+    browser.dispatchEvent(event);
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  try {
+    await import('../src/workspace.js?session-lifecycle');
+    document.querySelector('.skip-link').click();
+    assert.equal(document.activeElement, document.querySelector('#main'));
+    assert.equal(browser.location.hash, '');
+    document.querySelector('[data-command="account"]').click();
+    document.querySelector('#record-dialog [data-command="refresh-session"]').click();
+    assert.equal(typeof resolveRefresh, 'function');
+    channel.onmessage({ data: 'signed-out' });
+    resolveRefresh(reply({ data: account }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(document.querySelector('#server-login'));
+    assert.equal(document.querySelector('#record-dialog').innerHTML, '');
+    assert.ok(!document.body.textContent.includes(account.name));
+    browser.dispatchEvent(new browser.Event('pagehide'));
+    assert.ok(channel.closed);
+    assert.equal(document.querySelector('#main').textContent, '');
+    browser.location.hash = '#/overview';
+    await restore();
+    assert.equal(reads, 3);
+    assert.equal(document.querySelector('#account-label').textContent, account.name);
+    document.querySelector('[data-command="account"]').click();
+    browser.dispatchEvent(new browser.Event('pagehide'));
+    assert.ok(!document.body.textContent.includes(account.email));
+    assert.ok(!document.body.textContent.includes(account.name));
+    await restore();
+    assert.equal(reads, 4);
+    assert.ok(document.querySelector('#server-login'));
+  } finally { await browser.close(); }
+});
+
 test('donation and source-link pages start their independent reads together', async () => {
   for (const section of ['donations', 'trace']) {
     const browser = setup(); const pending = [];

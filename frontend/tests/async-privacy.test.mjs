@@ -31,6 +31,44 @@ test('late clinical-history response cannot reopen private content after sign-ou
   await browser.close();
 });
 
+test('a late alert response cannot refresh another page or announce a stale save', async () => {
+  const { browser, operations, context, notices } = setup();
+  let finish;
+  globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+  let refreshes = 0;
+  context.refresh = async () => { refreshes++; };
+  operations.state = { section: 'alerts' };
+  const trigger = browser.document.createElement('button');
+  trigger.dataset.op = 'reconcile';
+  const pending = operations.command(trigger);
+  operations.clear();
+  finish(response({}));
+  await pending;
+  assert.equal(refreshes, 0);
+  assert.equal(notices.length, 0);
+  await browser.close();
+});
+
+test('a late clinical page cannot replace another open dialog', async () => {
+  const { browser, operations, context } = setup();
+  let finish;
+  globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+  operations.state = { id: 'qa', category: 'screening', data: { data: [{ id: 'entry' }] } };
+  const trigger = browser.document.createElement('button');
+  trigger.dataset.op = 'clinical-history';
+  trigger.dataset.id = 'entry';
+  context.dialog.append(trigger);
+  context.dialog.showModal();
+  const pending = operations.command(trigger);
+  context.dialog.close();
+  context.dialog.textContent = 'Another form';
+  context.dialog.showModal();
+  finish(response({ data: [], meta: { total: 0, current_page: 1, last_page: 1 } }));
+  await pending;
+  assert.equal(context.dialog.textContent, 'Another form');
+  await browser.close();
+});
+
 test('late report export cannot download after navigating away', async () => {
   const { browser, operations, notices } = setup();
   let resolve; let downloads = 0;
