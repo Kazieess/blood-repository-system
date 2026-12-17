@@ -13,4 +13,9 @@ class BackupRun extends Model
     protected $guarded = [];
 
     protected $hidden = ['checksum', 'request_hash'];
+
+    protected function casts(): array
+    {
+        return ['completed_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime'];
+    }
 }

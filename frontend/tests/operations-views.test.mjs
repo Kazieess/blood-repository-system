@@ -42,6 +42,15 @@ test('released stock keeps its historical expiry date without a current expired-
   assert.doesNotMatch(detail, /unit is expired|unit-action/);
 });
 
+test('unsupported backup adapters do not offer snapshot or restore controls', () => {
+  const html = view.backups({ params: new URLSearchParams(), data: {
+    supported: false, data: [{ id: 'test', status: 'completed', bytes: 1024 }],
+    meta: { total: 1, current_page: 1, last_page: 1 },
+  } });
+  assert.doesNotMatch(html, /data-op="backup-(new|restore)"/);
+  assert.match(html, /Restore unavailable/);
+});
+
 test('inventory keeps filters reachable and expands them when the URL filters the list', () => {
   const data = { data: [], available_total: 2, meta: { current_page: 1, last_page: 1, total: 0 } };
   const render = query => view.inventory({ data, params: new URLSearchParams(query) }, true);

@@ -88,9 +88,14 @@ class BackupRecoveryTest extends TestCase
         $run = BackupRun::findOrFail($key);
         $artifact = app(BackupStore::class)->artifact($run);
         $this->ownedArtifacts[] = $artifact;
-        File::put($artifact, 'Fictional corrupt artifact');
+        $bytes = File::get($artifact);
+        $bytes[0] = $bytes[0] === 'A' ? 'B' : 'A';
+        File::put($artifact, $bytes);
+        $this->postJson('/api/v1/backups', ['reason' => 'Fictional tamper check'], ['Idempotency-Key' => $key])->assertConflict();
         $this->postJson('/api/v1/backups/'.$key.'/restore-copy', ['isolated_copy_confirmed' => true])->assertStatus(500)->assertJsonMissingPath('trace');
         $this->assertDatabaseHas('backup_runs', ['id' => $key, 'verified_at' => null, 'restore_copy' => null]);
+        File::delete($artifact);
+        $this->postJson('/api/v1/backups', ['reason' => 'Fictional tamper check'], ['Idempotency-Key' => $key])->assertConflict();
     }
 
     public function test_permissions_and_unsupported_adapter_are_explicit(): void
