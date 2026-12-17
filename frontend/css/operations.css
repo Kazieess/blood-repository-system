@@ -1,4 +1,6 @@
 .connected-workspace .recent-activity { padding: .9rem var(--panel-padding); background: var(--paper); line-height: 1.6; }
+.connected-workspace .filter-status { grid-column: 1 / -1; flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+.connected-workspace .filter-status:empty { display: none; }
 .connected-workspace .report-summary { padding-block: 1rem; border-block: 1px solid var(--border); margin-bottom: 1rem; }
 .report-summary dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-block: .75rem; }
 .report-summary dl div { display: flex; gap: .5rem; align-items: baseline; }

@@ -19,15 +19,15 @@ class ReportController extends Controller
     {
         abort_unless(in_array($kind, ['inventory', 'expiry', 'donations'], true), 404);
         abort_unless($request->user()->hasPermission($kind === 'donations' ? 'donors.read' : 'reports.read'), 403);
-        $input = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])], 'blood_type' => ['nullable', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])], 'location' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $input = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])], 'blood_type' => [Rule::prohibitedIf($kind === 'donations'), 'nullable', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])], 'location' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']]);
         if ($kind === 'donations') {
             return Donation::whereIn('donor_id', Donor::visibleTo($request->user())->select('id'))
                 ->when($input['from'] ?? null, fn ($q, $v) => $q->where('donated_on', '>=', $v))
                 ->when($input['to'] ?? null, fn ($q, $v) => $q->where('donated_on', '<=', $v))
-                ->when($input['location'] ?? null, fn ($q, $v) => $q->where('location', $v))
+                ->when(isset($input['location']), fn ($q) => $q->where('location', $input['location']))
                 ->select('donated_on', 'status')->selectRaw('COUNT(*) as units')->groupBy('donated_on', 'status')->orderBy('donated_on')->orderBy('status');
         }
-        $query = BloodUnit::query()->when($input['blood_type'] ?? null, fn ($q, $v) => $q->where('blood_type', $v))->when($input['location'] ?? null, fn ($q, $v) => $q->where('location', $v));
+        $query = BloodUnit::query()->when($input['blood_type'] ?? null, fn ($q, $v) => $q->where('blood_type', $v))->when(isset($input['location']), fn ($q) => $q->where('location', $input['location']));
         if ($kind === 'expiry') {
             $query->whereNotIn('status', ['released', 'discarded']);
         }

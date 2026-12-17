@@ -53,6 +53,10 @@ function stockOverview({ available_total: total, available_by_type: counts }) {
   </nav>`;
 }
 
+function expiredStock(item) {
+  return item.expired && !['released', 'discarded'].includes(item.status);
+}
+
 export function inventory(state, canWrite) {
   const { data, params } = state;
   const activeFilters = ['q', 'blood_type', 'status', 'component', 'location', 'expires_before'].filter(key => params.get(key)).length;
@@ -71,7 +75,7 @@ export function inventory(state, canWrite) {
     </div>`;
   const rows = data.data.map(item => [
     e(item.reference), `${e(item.blood_type)} · ${e(item.component)}`, e(item.location),
-    `${e(timestamp(item.expires_at))}${item.expired ? ' <span class="badge danger">Expired</span>' : ''}`,
+    `${e(timestamp(item.expires_at))}${expiredStock(item) ? ' <span class="badge danger">Expired</span>' : ''}`,
     `<span class="badge ${item.status === 'spoiled' ? 'danger' : 'muted'}">${e(titleCase(item.status))}</span>`,
     `<a class="button secondary" href="#/inventory/${e(item.id)}" aria-label="Open unit ${e(item.reference)}">Open unit</a>`,
   ]);
@@ -81,8 +85,8 @@ export function inventory(state, canWrite) {
 export function unit(state, canWrite) {
   const item = state.data.data;
   const sourceControl = canWrite && item.source_linked === false && ['pending', 'available'].includes(item.status) ? action('Link source donation', 'unit-source', item.id) : '';
-  const controls = canWrite && !['released', 'discarded'].includes(item.status) ? action('Record stock action', 'unit-action', item.id, true) : '';
-  return `<a class="back-link" href="#/inventory">Back to inventory</a>${heading('UNIT RECORD', item.reference, `${item.blood_type} · ${item.component} · ${item.location}`, controls + sourceControl)}${notice(item.expired ? 'This unit is expired and excluded from available stock.' : 'Expiry order is a recordkeeping aid. It does not authorize suitability or release.')}${wrap(`<dl class="details-grid"><div><dt>State</dt><dd>${e(titleCase(item.status))}</dd></div><div><dt>Saved version</dt><dd>${item.version}</dd></div><div><dt>Collected (PHT)</dt><dd>${e(timestamp(item.collected_at))}</dd></div><div><dt>Expires (PHT)</dt><dd>${e(timestamp(item.expires_at))}</dd></div><div><dt>Verification recorded</dt><dd>${item.verified_at ? e(timestamp(item.verified_at)) : 'Not recorded'}</dd></div><div><dt>Quantity</dt><dd>One tracked unit</dd></div><div><dt>Source donation</dt><dd>${item.source_linked ? 'Linked' : 'Not linked; unavailable for release'}</dd></div></dl>`)}<section class="panel padded section-gap"><h2>Stock history</h2>${records(['Action', 'Staff reference', 'Reason', 'Time'], item.history.map(row => [e(titleCase(row.action)), e(row.actor_id), e(row.reason), e(timestamp(row.created_at))]), 'Inventory history')}</section>`;
+  const controls = canWrite && item.allowed_actions?.length ? action('Record stock action', 'unit-action', item.id, true) : '';
+  return `<a class="back-link" href="#/inventory">Back to inventory</a>${heading('UNIT RECORD', item.reference, `${item.blood_type} · ${item.component} · ${item.location}`, controls + sourceControl)}${notice(expiredStock(item) ? 'This unit is expired and excluded from available stock.' : 'Expiry order is a recordkeeping aid. It does not authorize suitability or release.')}${wrap(`<dl class="details-grid"><div><dt>State</dt><dd>${e(titleCase(item.status))}</dd></div><div><dt>Saved version</dt><dd>${item.version}</dd></div><div><dt>Collected (PHT)</dt><dd>${e(timestamp(item.collected_at))}</dd></div><div><dt>Expires (PHT)</dt><dd>${e(timestamp(item.expires_at))}</dd></div><div><dt>Verification recorded</dt><dd>${item.verified_at ? e(timestamp(item.verified_at)) : 'Not recorded'}</dd></div><div><dt>Quantity</dt><dd>One tracked unit</dd></div><div><dt>Source donation</dt><dd>${item.source_linked ? 'Linked' : 'Not linked; unavailable for release'}</dd></div></dl>`)}<section class="panel padded section-gap"><h2>Stock history</h2>${records(['Action', 'Staff reference', 'Reason', 'Time'], item.history.map(row => [e(titleCase(row.action)), e(row.actor_id), e(row.reason), e(timestamp(row.created_at))]), 'Inventory history')}</section>`;
 }
 export function assignments(state) {
   const { id, data, params } = state;

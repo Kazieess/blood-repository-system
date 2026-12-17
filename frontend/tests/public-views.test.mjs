@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availabilityView } from '../src/public-views.js';
+import { availabilityView, publicationLifetime } from '../src/public-views.js';
 import { reports } from '../src/management-views.js';
+test('publication expiry follows server time and deducts time in transit', () => {
+  const snapshot = { state: 'available', checked_at: '2020-01-01T00:00:00Z', valid_until: '2020-01-01T00:00:01Z', data: [] };
+  assert.equal(publicationLifetime(snapshot, 300), 700);
+  assert.equal(publicationLifetime(snapshot, 1000), 0);
+  assert.equal(publicationLifetime({ ...snapshot, checked_at: 'invalid' }), 0);
+  assert.equal(publicationLifetime({ ...snapshot, state: 'unavailable' }), 0);
+  assert.match(availabilityView(snapshot), /No units in this publication/);
+});
+
 test('public availability hides stale counts and escapes approved labels', () => {
   const data = [{ blood_type: 'O+', component: '<script>bad</script>', location: 'QA Center', units: 99 }];
   const result = { state: 'available', data, published_at: new Date().toISOString(), valid_until: new Date(Date.now() + 60000).toISOString() };

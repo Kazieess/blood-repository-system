@@ -1,5 +1,5 @@
 import { request } from './api.js';
-import { availabilityView } from './public-views.js';
+import { availabilityView, publicationLifetime } from './public-views.js';
 const main = document.querySelector('#publication');
 let controller; let timer; let expiryTimer;
 let rendered = '';
@@ -20,11 +20,15 @@ async function refresh() {
   controller?.abort(); controller = new AbortController(); const current = controller;
   clearTimeout(timer); main.setAttribute('aria-busy', 'true');
   try {
+    const started = performance.now();
     const result = await request('/api/v1/public/availability', { signal: current.signal });
     if (current.signal.aborted) return;
     clearTimeout(expiryTimer);
-    display(result);
-    if (result.state === 'available') expiryTimer = setTimeout(() => { display({ ...result, state: 'stale', data: [] }); }, Math.max(1, new Date(result.valid_until).getTime() - Date.now()));
+    const remaining = publicationLifetime(result, performance.now() - started);
+    const expire = () => display({ ...result, state: 'stale', data: [] });
+    if (result.state === 'available' && !remaining) expire();
+    else display(result);
+    if (remaining) expiryTimer = setTimeout(expire, remaining);
   } catch (error) {
     if (current.signal.aborted) return;
     clearTimeout(expiryTimer);

@@ -35,5 +35,26 @@ test('connected management reviews publications and accounts without exposing pa
  await submit();assert.equal(publications.length,0);assert.match(document.querySelector('.ops-review').textContent,/Mon-Fri/);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
  click('[data-op="publication-withdraw"]');fill('reason','Fictional withdrawal');await submit();await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.ok(publications[0].withdrawn_at);
  browser.location.hash='#/reports';await wait(()=>document.querySelector('#main').textContent.includes('QA Component'));assert.ok(document.querySelector('[data-op="report-export"]'));
+ const report = document.querySelector('[data-filter-form="reports"]');
+ const download = document.querySelector('[data-op="report-export"]');
+ const editFilter = (name, value) => {
+   fill(name, value);
+   report.elements.namedItem(name).dispatchEvent(new browser.Event('input', { bubbles: true }));
+ };
+ editFilter('location', 'Another store');
+ assert.equal(download.disabled, true);
+ assert.match(report.querySelector('[role="status"]').textContent, /Apply your changes/);
+ editFilter('location', '');
+ assert.equal(download.disabled, false);
+ editFilter('from', '2026-12-03');
+ editFilter('to', '2026-12-01');
+ report.requestSubmit();
+ assert.equal(document.activeElement, report.elements.namedItem('to'));
+ assert.equal(browser.location.hash, '#/reports');
+ editFilter('to', '2026-12-03');
+ assert.equal(report.querySelector('[data-error="to"]').textContent, '');
+ click('form[data-filter-form="reports"] a');
+ await wait(() => document.querySelector('[data-op="report-export"]')?.disabled === false);
+ assert.equal(document.querySelector('[name="from"]').value, '');
  await browser.close();
 });

@@ -15,6 +15,11 @@ export class WorkspaceOperations {
     this.context = context;
     this.state = null;
     this.formState = null;
+    document.addEventListener('input', event => {
+      if (event.target.form?.matches('[data-filter-form="reports"], [data-filter-form="donation-reports"]')) {
+        this.syncExport();
+      }
+    });
     document.addEventListener('click', event => {
       const trigger = event.target instanceof Element ? event.target.closest('[data-op]') : null;
       if (trigger instanceof HTMLElement) this.command(trigger).catch(error => this.failure(error));
@@ -158,6 +163,17 @@ export class WorkspaceOperations {
     const data = this.state?.data.data;
     return Array.isArray(data) ? data.find(item => String(item.id ?? item.user_id) === String(id)) : data?.id === id ? data : null;
   }
+  syncExport() {
+    const form = document.querySelector('main form[data-filter-form="reports"], main form[data-filter-form="donation-reports"]');
+    const button = document.querySelector('main [data-op="report-export"]');
+    if (!form || !button || !this.state) return true;
+    const changed = [...new FormData(form)].some(([key, value]) =>
+      value.trim() !== (this.state.params.get(key) ?? (key === 'kind' ? 'inventory' : '')));
+    button.disabled = changed || button.hasAttribute('aria-busy');
+    form.querySelector('[role="status"]').textContent = changed
+      ? 'Apply your changes to update results and enable CSV download.' : '';
+    return !changed;
+  }
   async command(trigger) {
     const op = trigger.dataset.op;
     if (this.context.dialog.querySelector('[aria-busy="true"]')) return;
@@ -185,7 +201,9 @@ export class WorkspaceOperations {
     if (!this.state) return;
     const state = this.state; const item = trigger.dataset.id ? this.record(trigger.dataset.id) : null;
     if (op === 'report-export') {
+      if (trigger.disabled || !this.syncExport()) return;
       trigger.disabled = true;
+      trigger.setAttribute('aria-busy', 'true');
       try {
         const result = await request('/api/v1/reports/' + enc(state.kind) + '/export?' + state.params, { method: 'POST', body: {} });
         if (this.state !== state || !this.context.user()) return;
@@ -194,7 +212,11 @@ export class WorkspaceOperations {
         this.context.toast(result.row_count + ' aggregate rows exported.');
       } catch (error) {
         if (this.state === state && this.context.user()) throw error;
-      } finally { trigger.disabled = false; }
+      } finally {
+        trigger.removeAttribute('aria-busy');
+        trigger.disabled = false;
+        if (this.state === state) this.syncExport();
+      }
       return;
     }
     if (op === 'publication-new') {
@@ -211,7 +233,7 @@ export class WorkspaceOperations {
       this.open(item ? 'Correct / void donation' : 'Record completed donation', fields, { kind: 'donation', item, state }, trigger); return;
     }
     if (op === 'unit-new') {
-      const fields = view.input('reference', 'Unique bag reference', '', 'text', 'required maxlength="80" pattern="[A-Za-z0-9_-]+"') + view.select('blood_type', 'Recorded blood type', bloodTypes.map(value => [value, value])) + view.input('component', 'Approved component name', '', 'text', 'required minlength="2" maxlength="80"') + view.input('location', 'Storage location', '', 'text', 'required minlength="2" maxlength="100"') + view.input('collected_at', 'Collected (PHT)', '', 'datetime-local', 'required') + view.input('expires_at', 'Entered expiry (PHT)', '', 'datetime-local', 'required') + view.reason() + view.notice('One bag record represents one tracked unit. No component shelf life is calculated. New units remain pending verification.');
+      const fields = view.input('reference', 'Unique bag reference', '', 'text', 'required maxlength="80" pattern="[A-Za-z0-9_-]+"') + view.select('blood_type', 'Recorded blood type', [['', 'Choose blood type'], ...bloodTypes], '', 'required') + view.input('component', 'Approved component name', '', 'text', 'required minlength="2" maxlength="80"') + view.input('location', 'Storage location', '', 'text', 'required minlength="2" maxlength="100"') + view.input('collected_at', 'Collected (PHT)', '', 'datetime-local', 'required') + view.input('expires_at', 'Entered expiry (PHT)', '', 'datetime-local', 'required') + view.reason() + view.notice('One bag record represents one tracked unit. No component shelf life is calculated. New units remain pending verification.');
       this.open('Register inventory unit', fields, { kind: 'unit', state }, trigger); return;
     }
     if (op === 'unit-source') {
@@ -219,8 +241,12 @@ export class WorkspaceOperations {
     }
     if (op === 'unit-action') {
       const unit = state.data.data;
-      const actions = { pending: ['verify', 'quarantine', 'spoil', 'discard'], available: ['quarantine', 'spoil', 'release', 'discard'], quarantined: ['spoil', 'discard'], spoiled: ['discard'] }[unit.status] ?? [];
-      this.open('Record stock action', view.notice(`${unit.reference} · ${view.titleCase(unit.status)} · Version ${unit.version}`) + view.select('action', 'Authorized action', actions) + view.checkbox('verification_confirmed', 'For verification: I confirm the approved verification has been recorded by authorized personnel.') + view.reason(), { kind: 'transition', item: unit, state }, trigger); return;
+      const actions = unit.allowed_actions;
+      if (!actions?.length) return;
+      const confirmation = actions.includes('verify')
+        ? view.checkbox('verification_confirmed', 'For verification: I confirm the approved verification has been recorded by authorized personnel.') : '';
+      const choice = view.select('action', 'Authorized action', [['', 'Choose an action'], ...actions], '', 'required');
+      this.open('Record stock action', view.notice(`${unit.reference} · ${view.titleCase(unit.status)} · Version ${unit.version}`) + choice + confirmation + view.reason(), { kind: 'transition', item: unit, state }, trigger);
     }
     if (op === 'assignment-new' || op === 'assignment-edit') {
       const directory = state.directory;
@@ -229,7 +255,7 @@ export class WorkspaceOperations {
       this.open('Assign donor access', fields, { kind: 'assignment', item, state }, trigger); return;
     }
     if (op === 'rule-new' || op === 'rule-edit') {
-      const fields = view.select('blood_type', 'Blood type', (item ? [item.blood_type] : bloodTypes).map(value => [value, value]), item?.blood_type) + view.input('component', 'Exact inventory component', item?.component, 'text', `required minlength="2" maxlength="80" ${item ? 'readonly' : ''}`) + view.input('location', 'Exact inventory location', item?.location, 'text', `required minlength="2" maxlength="100" ${item ? 'readonly' : ''}`) + view.input('threshold', 'Low-stock threshold (units)', item?.threshold ?? '', 'number', 'required min="0" max="999999" step="1"') + '<fieldset class="full"><legend>Responsible recipients</legend>' + state.data.staff.map(person => view.checkbox('recipient_' + person.id, person.name, item?.recipient_ids.includes(person.id))).join('') + '</fieldset>' + view.checkbox('active', 'Rule enabled', item?.active ?? true) + view.reason();
+      const fields = view.select('blood_type', 'Blood type', item ? [item.blood_type] : [['', 'Choose blood type'], ...bloodTypes], item?.blood_type, 'required') + view.input('component', 'Exact inventory component', item?.component, 'text', `required minlength="2" maxlength="80" ${item ? 'readonly' : ''}`) + view.input('location', 'Exact inventory location', item?.location, 'text', `required minlength="2" maxlength="100" ${item ? 'readonly' : ''}`) + view.input('threshold', 'Low-stock threshold (units)', item?.threshold ?? '', 'number', 'required min="0" max="999999" step="1"') + '<fieldset class="full"><legend>Responsible recipients</legend>' + state.data.staff.map(person => view.checkbox('recipient_' + person.id, person.name, item?.recipient_ids.includes(person.id))).join('') + '</fieldset>' + view.checkbox('active', 'Rule enabled', item?.active ?? true) + view.reason();
       this.open('Configure stock rule', fields, { kind: 'rule', item, state }, trigger); return;
     }
     if (op === 'catalog-new' || op === 'catalog-edit') {
@@ -313,6 +339,10 @@ export class WorkspaceOperations {
     resetErrors(form);
     if (form.dataset.stage === 'entry') {
       const errors = {};
+      if (this.formState.kind === 'transition' && form.elements.namedItem('action').value === 'verify'
+          && !form.elements.namedItem('verification_confirmed')?.checked) {
+        errors.verification_confirmed = ['Confirm the recorded verification before reviewing.'];
+      }
       for (const field of form.querySelectorAll('input[type="text"][required], textarea[required]')) {
         if (!field.disabled && !field.value.trim()) errors[field.name] = ['Enter a value other than spaces.'];
       }
