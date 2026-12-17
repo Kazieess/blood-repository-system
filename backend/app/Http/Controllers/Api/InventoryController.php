@@ -55,7 +55,20 @@ class InventoryController extends Controller
         }
         $units = $query->orderBy('expires_at')->orderBy('id')->paginate($input['per_page'] ?? 10);
 
-        return response()->json(['data' => array_map(fn ($unit) => $this->present($unit), $units->items()), 'meta' => ['total' => $units->total(), 'current_page' => $units->currentPage(), 'last_page' => $units->lastPage()], 'available_total' => BloodUnit::available()->count(), 'components' => BloodUnit::distinct()->orderBy('component')->pluck('component'), 'locations' => BloodUnit::distinct()->orderBy('location')->pluck('location')]);
+        $available = BloodUnit::available()
+            ->selectRaw('blood_type, COUNT(*) as unit_count')
+            ->groupBy('blood_type')
+            ->pluck('unit_count', 'blood_type')
+            ->map(fn ($count) => (int) $count);
+
+        return response()->json([
+            'data' => array_map(fn ($unit) => $this->present($unit), $units->items()),
+            'meta' => ['total' => $units->total(), 'current_page' => $units->currentPage(), 'last_page' => $units->lastPage()],
+            'available_total' => $available->sum(),
+            'available_by_type' => (object) $available->all(),
+            'components' => BloodUnit::distinct()->orderBy('component')->pluck('component'),
+            'locations' => BloodUnit::distinct()->orderBy('location')->pluck('location'),
+        ]);
     }
 
     public function show(Request $request, string $unit): JsonResponse

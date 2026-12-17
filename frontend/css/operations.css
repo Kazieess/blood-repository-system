@@ -32,6 +32,11 @@
   .connected-workspace .operation-form .dialog-actions { flex-wrap: wrap; }
 }
 
+.stock-caption { margin-block: 1rem .5rem; color: var(--muted); font-size: .9rem; }
+.stock-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.stock-types a { display: grid; grid-template-columns: 1fr auto; gap: .4rem; padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: white; color: var(--navy); font-variant-numeric: tabular-nums; }
+.stock-types a:is(:hover, :focus-visible) { border-color: var(--navy); text-decoration: underline; }
+.stock-types meter { grid-column: 1 / -1; width: 100%; height: .75rem; }
 .inventory-filters summary { cursor: pointer; min-height: 44px; padding: .85rem var(--panel-padding); font-weight: 600; }
 .inventory-filters[open] summary { border-bottom: 1px solid var(--border); }
 .inventory-filters summary:focus-visible { outline-offset: -4px; }
