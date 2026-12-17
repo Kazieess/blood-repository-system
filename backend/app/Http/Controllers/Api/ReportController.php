@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
@@ -45,9 +46,23 @@ class ReportController extends Controller
 
     public function index(Request $request, string $kind): JsonResponse
     {
-        $rows = $this->query($request, $kind)->paginate(25);
+        $query = $this->query($request, $kind);
+        $summary = DB::query()->fromSub((clone $query)->reorder(), 'filtered_groups')
+            ->selectRaw('COUNT(*) as group_count, COALESCE(SUM(units), 0) as quantity')->first();
+        $rows = $query->paginate(25, total: (int) $summary->group_count);
 
-        return response()->json(['data' => $rows->items(), 'meta' => ['total' => $rows->total(), 'current_page' => $rows->currentPage(), 'last_page' => $rows->lastPage()], 'generated_at' => now()->toISOString(), 'scope' => $kind === 'donations' ? 'Assigned donor records only' : 'Inventory aggregates; no donor or clinical details']);
+        return response()->json([
+            'data' => $rows->items(),
+            'meta' => [
+                'total' => $rows->total(),
+                'filtered_quantity' => (int) $summary->quantity,
+                'current_page' => $rows->currentPage(),
+                'last_page' => $rows->lastPage(),
+                'from' => $rows->firstItem(),
+            ],
+            'generated_at' => now()->toISOString(),
+            'scope' => $kind === 'donations' ? 'Assigned donor records only' : 'Inventory aggregates; no donor or clinical details',
+        ]);
     }
 
     public function export(Request $request, string $kind): JsonResponse

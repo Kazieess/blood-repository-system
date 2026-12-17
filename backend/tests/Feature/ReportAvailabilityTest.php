@@ -37,6 +37,23 @@ class ReportAvailabilityTest extends TestCase
         return BloodUnit::create(['reference' => 'QA-'.Str::uuid(), 'donation_id' => $source->id, 'blood_type' => 'O+', 'component' => '=Fictional component', 'location' => $location, 'collected_at' => now()->subDay(), 'expires_at' => now()->addHour(), 'status' => $status, 'verified_at' => $status === 'available' ? now() : null, 'created_by' => $user->id, 'creation_key' => (string) Str::uuid(), 'creation_hash' => str_repeat('c', 64), 'version' => 1]);
     }
 
+    public function test_filtered_quantity_covers_every_page_and_excludes_other_locations(): void
+    {
+        $admin = $this->staff();
+        $this->signIn($admin);
+        foreach (range(1, 26) as $number) {
+            $this->stock($admin)->update(['component' => 'Component '.$number]);
+        }
+        $this->stock($admin)->update(['component' => 'Component 1']);
+        $this->stock($admin, 'pending', 'Another store');
+        $url = '/api/v1/reports/inventory?location=Fictional%20store';
+        $this->getJson($url)->assertOk()->assertJsonCount(25, 'data')
+            ->assertJsonPath('meta.total', 26)->assertJsonPath('meta.filtered_quantity', 27);
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.from', 26)->assertJsonPath('meta.filtered_quantity', 27);
+        $this->getJson('/api/v1/reports/expiry?location=Missing')->assertOk()->assertJsonPath('meta.filtered_quantity', 0);
+    }
+
     public function test_reports_reconcile_filter_and_export_without_private_fields(): void
     {
         $admin = $this->staff();
@@ -62,7 +79,7 @@ class ReportAvailabilityTest extends TestCase
         $this->getJson('/api/v1/inventory')->assertForbidden();
         $worker = $this->staff('Red Cross Personnel');
         $this->signIn($worker);
-        $this->getJson('/api/v1/reports/donations')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/reports/donations')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonPath('meta.filtered_quantity', 0);
         $this->signIn($admin);
         $this->getJson('/api/v1/reports/donations')->assertOk()->assertJsonPath('data.0.units', 4);
     }

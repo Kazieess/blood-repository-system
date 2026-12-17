@@ -4003,11 +4003,24 @@
           "meta": {
             "type": "object",
             "required": [
+              "filtered_quantity",
+              "from",
               "total",
               "current_page",
               "last_page"
             ],
             "properties": {
+              "filtered_quantity": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sum of units or donation events across every matching group, including all returned states."
+              },
+              "from": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true,
+                "description": "First group position on this page, or null for an empty page."
+              },
               "total": {
                 "type": "integer",
                 "minimum": 0

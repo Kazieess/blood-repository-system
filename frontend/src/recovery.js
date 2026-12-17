@@ -1,5 +1,6 @@
 import { api, request } from './api.js';
 import { input } from './operations-views.js';
+import { resetErrors, showFieldErrors } from './workspace-forms.js';
 const main = document.querySelector('#main');
 const params = new URLSearchParams(location.hash.slice(1));
 const token = params.get('token'); const email = params.get('email') || ''; const change = location.hash === '#change';
@@ -17,6 +18,12 @@ main.addEventListener('click', event => { if (event.target.closest('#retry-recov
 main.addEventListener('submit', async event => {
   event.preventDefault(); const form = event.target; if (!form.reportValidity()) return;
   const button = form.querySelector('button'); if (button.disabled) return;
+  resetErrors(form);
+  const confirmation = form.elements.namedItem('password_confirmation');
+  if (confirmation && confirmation.value !== form.elements.namedItem('password').value) {
+    showFieldErrors(form, { password_confirmation: ['Enter the same password in both fields.'] });
+    return;
+  }
   button.disabled = true; button.setAttribute('aria-busy', 'true'); const errorRegion = form.querySelector('.form-error'); errorRegion.textContent = '';
   try {
     const body = Object.fromEntries(new FormData(form)); if (token) body.token = token;
@@ -24,7 +31,12 @@ main.addEventListener('submit', async event => {
     const result = await request('/api/v1/auth/' + (change ? 'password' : token ? 'reset-password' : 'forgot-password'), { method: 'POST', body });
     form.reset(); main.innerHTML = '<h1>Request completed</h1><p role="status" id="recovery-result"></p><a href="/workspace">Return to staff sign-in</a>'; main.querySelector('#recovery-result').textContent = result.message; main.focus();
   } catch (error) {
-    errorRegion.textContent = (error.message || 'The request could not complete.') + ' ' + Object.values(error.errors || {}).flat().join(' '); errorRegion.focus(); form.querySelectorAll('[type="password"]').forEach(field => { field.value = ''; });
+    errorRegion.textContent = error.message || 'The request could not complete.';
+    form.querySelectorAll('[type="password"]').forEach(field => { field.value = ''; });
+    if (!showFieldErrors(form, error.errors ?? {})) {
+      errorRegion.textContent += ' ' + Object.values(error.errors || {}).flat().join(' ');
+      errorRegion.focus();
+    }
   } finally { button.disabled = false; button.removeAttribute('aria-busy'); }
 });
 start();

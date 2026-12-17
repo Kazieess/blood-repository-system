@@ -60,6 +60,10 @@ test('overview shortcuts follow the signed-in account permissions', () => {
   assert.match(reports, /href="#\/forecasts"/);
   assert.ok(!reports.includes('href="#/staff"'));
   const inventory = render(['inventory.read']);
+  assert.match(inventory, /Refresh overview/);
+  assert.match(inventory, /inventory\?status=available/);
+  assert.doesNotMatch(inventory, /href="#\/backups"/);
+  assert.match(render(['backups.manage']), /href="#\/backups"/);
   assert.match(inventory, /href="#\/inventory"/);
   assert.match(inventory, /href="#\/alerts"/);
   assert.ok(!inventory.includes('href="#/forecasts"'));

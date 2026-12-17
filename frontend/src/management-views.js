@@ -17,7 +17,11 @@ export function reports({ data, params, section }) {
     groups.set(state, (groups.get(state) || 0) + count);
     total += count;
   }
-  const summary = groups.size ? `<section class="report-summary" aria-label="Current page breakdown">
+  const quantity = data.meta.filtered_quantity;
+  const allPages = Number.isSafeInteger(quantity) && quantity >= 0
+    ? `<p class="report-total"><strong>${quantity.toLocaleString('en-PH')}</strong> ${donations ? 'donation events' : 'units'} across all filtered pages</p>` : '';
+  const summary = groups.size ? `<section class="report-summary" aria-label="Report breakdown">
+    ${allPages}
     <h2>This page · ${total} ${donations ? 'donation events' : 'units'}</h2>
     <dl>${[...groups].map(([state, count]) => `<div><dt>${e(state)}</dt><dd>${count}</dd></div>`).join('')}</dl>
     <p>Counts cover the displayed groups. The CSV includes all pages for the applied filters.</p>
@@ -34,10 +38,11 @@ export function reports({ data, params, section }) {
     <span class="filter-status" role="status"></span>
   </form>`;
   const rows = data.data.map(row => columns.map(key => e(row[key])));
-  const pagination = pager({ ...data.meta, from: (data.meta.current_page - 1) * 25 + 1 }, params, section, rows.length);
+  const pagination = pager({ ...data.meta, from: data.meta.from ?? (data.meta.current_page - 1) * 25 + 1 }, params, section, rows.length);
   return heading('REPORTS', donations ? 'Assigned donation totals' : 'Inventory & expiry reports', data.scope, action('Download filtered CSV', 'report-export'))
     + notice(`Generated ${timestamp(data.generated_at)}. ${dateField} dates in Philippine time apply to these results.`)
-    + wrap(filters + summary + records(titles, rows, 'Filtered report aggregates') + pagination);
+    + wrap(filters + summary + (rows.length ? records(titles, rows, 'Filtered report aggregates')
+      : `<div class="empty-state"><h2>${data.meta.total ? 'No groups on this page' : 'No matching report groups'}</h2><p>${data.meta.total ? 'Return to the first page to review the current results.' : 'Adjust the date range or reset the filters.'}</p></div>`) + pagination);
 }
 export function publications({ data }) {
   return heading('PUBLIC AVAILABILITY', 'Publish approved stock counts', 'Publish a selected storage location under an approved public label. No donor records or bag references are published.', action('Prepare publication', 'publication-new', '', true)) + notice('Publishing replaces the current public snapshot. Stock changes or the first included expiry mark it stale. Visitors see no stale counts.') + '<p><a class="text-link" href="/availability" target="_blank" rel="noopener">Open connected public availability</a></p>' + wrap(records(['Published', 'Valid until', 'State', 'Action'], data.data.map(row => [e(timestamp(row.published_at)), e(timestamp(row.valid_until)), row.withdrawn_at ? 'Withdrawn' : new Date(row.valid_until) <= new Date() ? 'Stale' : 'Within validity period', row.withdrawn_at ? '' : action('Withdraw publication', 'publication-withdraw', row.id)]), 'Recent publications'));
