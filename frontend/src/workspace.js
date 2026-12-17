@@ -117,6 +117,14 @@ async function render(focus = true) {
   } catch (error) {
     if (requestId !== generation || error?.name === 'AbortError') return;
     if (error.status === 401 || error.status === 419) { clearSession('Your session ended. Sign in again to continue.'); return; }
+    if (error.status === 422 && current.params.size) {
+      const path = current.parts.map(encodeURIComponent).join('/');
+      main.innerHTML = `<section class="panel empty-state" role="alert"><h1>Check the filters</h1>
+        <p>One or more filter values could not be applied.</p>
+        <a class="button secondary" href="#/${e(path)}">Clear filters</a></section>`;
+      if (focus) main.focus();
+      return;
+    }
     main.innerHTML = view.failure(error instanceof ApiError ? error : new ApiError('The workspace could not read the server response. Try again.', 0)); if (focus) main.focus();
   } finally { if (requestId === generation) main.removeAttribute('aria-busy'); }
 }
@@ -238,13 +246,47 @@ dialog.addEventListener('click', event => {
   }
 });
 document.addEventListener('click', event => {
+  const reset = event.target.closest?.('form[data-filter-form] a[href]');
+  if (reset && reset.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    render();
+    return;
+  }
   if (!(event.target instanceof Element)) return; const trigger = event.target.closest('[data-command]'); if (!(trigger instanceof HTMLElement)) return;
   command(trigger).catch(error => toast(errorText(error)));
+});
+function validateDateRange(form) {
+  const from = form.elements.namedItem('from');
+  const to = form.elements.namedItem('to');
+  if (!from || !to) return true;
+  const invalid = from.value && to.value && from.value > to.value;
+  const message = form.querySelector('[data-error="to"]');
+  if (invalid) {
+    message.textContent = 'Choose an end date on or after the start date.';
+    message.id = 'filter-date-error';
+    to.setAttribute('aria-invalid', 'true');
+    to.setAttribute('aria-describedby', message.id);
+    to.focus();
+    return false;
+  }
+  message.textContent = '';
+  to.removeAttribute('aria-invalid');
+  to.removeAttribute('aria-describedby');
+  return true;
+}
+
+document.addEventListener('input', event => {
+  const form = event.target.form;
+  if (form?.dataset.filterForm && form.querySelector('#filter-date-error') && ['from', 'to'].includes(event.target.name)) {
+    const to = form.elements.namedItem('to');
+    if (!to.value || form.elements.namedItem('from').value <= to.value) validateDateRange(form);
+  }
 });
 document.addEventListener('submit', event => {
   const form = event.target; if (!(form instanceof HTMLFormElement)) return; event.preventDefault(); if (!form.reportValidity()) return;
   if (form.matches('.operation-form')) return;
   if (form.dataset.filterForm) {
+    if (!validateDateRange(form)) return;
     const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => String(value).trim()));
     if (form.dataset.filterForm === 'inventory' && query.get('expires_before')) query.set('expires_before', toInstant(query.get('expires_before')));
     navigate(`${form.dataset.filterForm}?${query}`); return;

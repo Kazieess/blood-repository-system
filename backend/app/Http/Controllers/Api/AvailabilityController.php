@@ -18,9 +18,10 @@ class AvailabilityController extends Controller
     public function public(): JsonResponse
     {
         $record = AvailabilitySnapshot::orderByDesc('sequence')->first();
-        $state = ! $record || $record->withdrawn_at ? 'unavailable' : ($record->valid_until->lessThanOrEqualTo(now()) ? 'stale' : 'available');
+        $checkedAt = now();
+        $state = ! $record || $record->withdrawn_at ? 'unavailable' : ($record->valid_until->lessThanOrEqualTo($checkedAt) ? 'stale' : 'available');
 
-        return response()->json(['state' => $state, 'data' => $state === 'available' ? $record->payload : [], 'published_at' => $record?->published_at?->toISOString(), 'valid_until' => $record?->valid_until?->toISOString(), 'facility_contact' => $state === 'available' ? $record->facility_contact : null, 'message' => 'Availability is a published snapshot, not a reservation or guarantee of release. Contact authorized staff to confirm.'])->header('Cache-Control', 'no-store');
+        return response()->json(['state' => $state, 'checked_at' => $checkedAt->toISOString(), 'data' => $state === 'available' ? $record->payload : [], 'published_at' => $record?->published_at?->toISOString(), 'valid_until' => $record?->valid_until?->toISOString(), 'facility_contact' => $state === 'available' ? $record->facility_contact : null, 'message' => 'Availability is a published snapshot, not a reservation or guarantee of release. Contact authorized staff to confirm.'])->header('Cache-Control', 'no-store');
     }
 
     public function index(Request $request): JsonResponse

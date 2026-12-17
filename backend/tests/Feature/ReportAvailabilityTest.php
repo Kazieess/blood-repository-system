@@ -45,6 +45,11 @@ class ReportAvailabilityTest extends TestCase
         $this->stock($admin);
         $this->stock($admin, 'pending');
         $this->stock($admin, 'spoiled', 'Other location');
+        $this->getJson('/api/v1/reports/inventory?location=0')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/reports/donations?location=0')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/reports/donations?blood_type=O%2B')->assertUnprocessable();
+        $this->postJson('/api/v1/reports/donations/export?blood_type=O%2B')->assertUnprocessable();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'report.donations.exported']);
         $this->getJson('/api/v1/reports/inventory?location=Fictional%20store')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.units', 2)->assertJsonMissingPath('data.0.reference');
         $csv = $this->postJson('/api/v1/reports/inventory/export?location=Fictional%20store')->assertOk()->json('csv');
         $this->assertStringContainsString("'=Fictional component", $csv);
@@ -69,7 +74,9 @@ class ReportAvailabilityTest extends TestCase
         $unit = $this->stock($admin);
         $this->stock($admin, 'spoiled');
         $this->stock($admin, 'pending');
-        $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonPath('state', 'unavailable');
+        $this->freezeTime();
+        $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonPath('state', 'unavailable')
+            ->assertJsonPath('checked_at', now()->toISOString());
         $body = ['location' => 'Fictional store', 'public_label' => 'QA Public Center', 'valid_minutes' => 120, 'confirmed' => true, 'reason' => 'Publish fictional totals'];
         $key = ['Idempotency-Key' => (string) Str::uuid()];
         $id = $this->postJson('/api/v1/publications', $body, $key)->assertCreated()->json('data.id');

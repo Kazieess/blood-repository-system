@@ -18,8 +18,15 @@ function facilityContact(contact) {
   return `<section class="facility-contact"><h2>${e(contact.label)}</h2><dl>${phone}${hours}</dl></section>`;
 }
 
+export function publicationLifetime(result, elapsed = 0) {
+  if (result.state !== 'available') return 0;
+  const checked = result.checked_at === undefined ? Date.now() : Date.parse(result.checked_at);
+  const remaining = Date.parse(result.valid_until) - checked - elapsed;
+  return Number.isFinite(remaining) && remaining > 0 ? remaining : 0;
+}
+
 export function availabilityView(result) {
-  const current = result.state === 'available' && Date.parse(result.valid_until) > Date.now();
+  const current = publicationLifetime(result) > 0;
   const stale = result.state === 'stale' || (result.state === 'available' && !current);
   const error = result.state === 'error';
   const title = error ? 'Unable to load the update' : stale ? 'This publication needs an update'

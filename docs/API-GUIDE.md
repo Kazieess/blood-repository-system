@@ -40,6 +40,12 @@ Paths below are relative to `/api/v1`. See [registered routes](../backend/routes
 
 List routes commonly return `data` plus `meta` for pagination. Use endpoint-specific filters. For example, `GET /api/v1/donors?q=QA&blood_type=O%2B&per_page=10` searches only accessible records. Protected endpoints allow up to 120 requests per minute per authenticated staff account. The public availability and health limits are 60 and 30 requests per minute respectively. Login and recovery writes have separate throttles.
 
+## Stock and filter behavior
+
+- `GET /api/v1/inventory/{unit}` includes `data.allowed_actions` for the signed-in staff member. An empty list means no stock transition is offered. Refresh after a conflict. Laravel checks the unit again under lock when saving.
+- Inventory and expiry reports accept `blood_type`. Donation reports and donation exports reject that filter with HTTP 422. Date ranges are inclusive Philippine dates. Apply changes before exporting. A CSV queries the current matching groups across pages, so concurrent changes can affect the results.
+- `GET /api/v1/public/availability` includes `checked_at` in UTC. Use the difference between `valid_until` and `checked_at`, deduct request time and remove counts at expiry. Only the available state may show stock or contact details. Older responses without the check time fall back to the device clock.
+
 ## Writes and errors
 
 Create routes for donors, donations, units, clinical entries, staff, publications, and backups use an `Idempotency-Key`. Generate a UUID once for the intended submission. When delivery is uncertain, retry the identical body with the original key only where supported. Generate a new key for a different submission. Correction routes with a `version` field require the latest saved record version and the reason when applicable. A stale version requires reviewing the newer record before resubmitting.

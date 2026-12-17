@@ -31,6 +31,7 @@ export function reports({ data, params, section }) {
     ${input('location', 'Exact location', params.get('location'), 'text', 'maxlength="100"')}
     <button class="button secondary">Apply filters</button>
     <a class="button secondary" href="#/${section}${kind === 'expiry' ? '?kind=expiry' : ''}">Reset filters</a>
+    <span class="filter-status" role="status"></span>
   </form>`;
   const rows = data.data.map(row => columns.map(key => e(row[key])));
   const pagination = pager({ ...data.meta, from: (data.meta.current_page - 1) * 25 + 1 }, params, section, rows.length);

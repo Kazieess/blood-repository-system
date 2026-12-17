@@ -66,6 +66,8 @@ class InventoryAlertTest extends TestCase
     {
         $this->signIn($this->staff());
         $unit = $this->unit('QA-STATE');
+        $this->getJson('/api/v1/inventory/'.$unit['id'])->assertOk()
+            ->assertJsonPath('data.allowed_actions', ['verify', 'quarantine', 'spoil', 'discard']);
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('meta.total', 0);
         $this->transition($unit, 'release', 1)->assertConflict();
         $this->postJson('/api/v1/inventory/'.$unit['id'].'/transitions', ['action' => 'verify', 'version' => 1, 'verification_confirmed' => false, 'reason' => 'Fictional check'])->assertUnprocessable();
@@ -75,6 +77,7 @@ class InventoryAlertTest extends TestCase
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('available_total', 0);
         $this->transition($unit, 'release', 3)->assertConflict();
         $this->transition($unit, 'discard', 3)->assertOk();
+        $this->getJson('/api/v1/inventory/'.$unit['id'])->assertOk()->assertJsonPath('data.allowed_actions', []);
         $this->transition($unit, 'discard', 4)->assertConflict();
         $this->getJson('/api/v1/inventory/'.$unit['id'])->assertOk()->assertJsonCount(4, 'data.history')->assertJsonMissingPath('data.creation_key');
     }
@@ -88,6 +91,8 @@ class InventoryAlertTest extends TestCase
         $pending = $this->unit('QA-PENDING', 2);
         $this->transition($later, 'verify', 1)->assertOk();
         $this->transition($earlier, 'verify', 1)->assertOk();
+        $this->getJson('/api/v1/inventory/'.$earlier['id'])->assertOk()
+            ->assertJsonPath('data.allowed_actions', ['quarantine', 'spoil', 'release', 'discard']);
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER')->assertJsonPath('meta.total', 2);
         $this->getJson('/api/v1/inventory?status=pending&per_page=1')->assertOk()
             ->assertJsonPath('meta.total', 1)
@@ -98,6 +103,8 @@ class InventoryAlertTest extends TestCase
             ->assertJsonPath('available_total', 1)
             ->assertJsonPath('available_by_type.O+', 1);
         $this->transition($earlier, 'release', 2)->assertConflict();
+        $this->getJson('/api/v1/inventory/'.$earlier['id'])->assertOk()
+            ->assertJsonPath('data.allowed_actions', ['quarantine', 'spoil', 'discard']);
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.reference', 'QA-LATER');
         $this->getJson('/api/v1/inventory?status=expired')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER');
     }

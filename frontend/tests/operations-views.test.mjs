@@ -35,6 +35,13 @@ test('inventory separates global stock shares from filtered records and flags ex
   assert.equal(render().match(/max="1" value="0"/g).length, 8);
 });
 
+test('released stock keeps its historical expiry date without a current expired-stock warning', () => {
+  const item = { status: 'released', expired: true, allowed_actions: [], expires_at: '2026-11-09T00:00:00Z', history: [] };
+  const detail = view.unit({ data: { data: item } }, true);
+  assert.match(detail, /Released/);
+  assert.doesNotMatch(detail, /unit is expired|unit-action/);
+});
+
 test('inventory keeps filters reachable and expands them when the URL filters the list', () => {
   const data = { data: [], available_total: 2, meta: { current_page: 1, last_page: 1, total: 0 } };
   const render = query => view.inventory({ data, params: new URLSearchParams(query) }, true);

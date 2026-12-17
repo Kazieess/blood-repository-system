@@ -76,7 +76,7 @@ class InventoryController extends Controller
         $this->permit($request);
         $record = BloodUnit::findOrFail($unit);
 
-        return response()->json(['data' => [...$this->present($record), 'history' => InventoryEvent::where('blood_unit_id', $unit)->orderByDesc('id')->get(['action', 'actor_id', 'reason', 'created_at'])]]);
+        return response()->json(['data' => [...$this->present($record), 'allowed_actions' => $request->user()->hasPermission('inventory.write') ? $this->allowedActions($record) : [], 'history' => InventoryEvent::where('blood_unit_id', $unit)->orderByDesc('id')->get(['action', 'actor_id', 'reason', 'created_at'])]]);
     }
 
     public function store(Request $request, StockEvaluator $evaluator): JsonResponse
@@ -117,6 +117,28 @@ class InventoryController extends Controller
         return response()->json(['data' => $this->present($record)], 201);
     }
 
+    /** @return list<string> */
+    private function allowedActions(BloodUnit $unit): array
+    {
+        $actions = match ($unit->status) {
+            'pending' => ['verify', 'quarantine', 'spoil', 'discard'],
+            'available' => ['quarantine', 'spoil', 'release', 'discard'],
+            'quarantined' => ['spoil', 'discard'],
+            'spoiled' => ['discard'],
+            default => [],
+        };
+
+        if (in_array($unit->status, ['pending', 'available'], true)
+            && ($unit->expires_at->lessThanOrEqualTo(now())
+                || ! $unit->donation_id
+                || ($unit->status === 'available' && ! $unit->verified_at)
+                || ! $unit->donation()->where('status', 'completed')->exists())) {
+            return array_values(array_diff($actions, ['verify', 'release']));
+        }
+
+        return $actions;
+    }
+
     public function transition(Request $request, string $unit, StockEvaluator $evaluator): JsonResponse
     {
         $this->permit($request, 'write');
@@ -127,15 +149,7 @@ class InventoryController extends Controller
                 Donation::whereKey($record->donation_id)->lockForUpdate()->firstOrFail();
             }
             $record = BloodUnit::whereKey($unit)->lockForUpdate()->firstOrFail();
-            $allowed = ['verify' => ['pending'], 'quarantine' => ['pending', 'available'], 'spoil' => ['pending', 'available', 'quarantined'], 'release' => ['available'], 'discard' => ['pending', 'available', 'quarantined', 'spoiled']];
-            abort_unless(in_array($record->status, $allowed[$input['action']], true), 409, 'This transition is not available.');
-            if (in_array($input['action'], ['verify', 'release'], true)) {
-                abort_if($record->expires_at->lessThanOrEqualTo(now()), 409, 'This unit has expired.');
-                abort_unless($record->donation_id && $record->donation()->where('status', 'completed')->exists(), 409, 'Link a completed source donation before verification or release.');
-            }
-            if ($input['action'] === 'release') {
-                abort_unless($record->verified_at, 409);
-            }
+            abort_unless(in_array($input['action'], $this->allowedActions($record), true), 409, 'This transition is not available. Refresh the unit and check its source, verification and expiry.');
             $status = ['verify' => 'available', 'quarantine' => 'quarantined', 'spoil' => 'spoiled', 'release' => 'released', 'discard' => 'discarded'][$input['action']];
             $changes = ['status' => $status, 'version' => DB::raw('version + 1'), 'updated_at' => now()];
             if ($input['action'] === 'verify') {

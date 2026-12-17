@@ -80,6 +80,7 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.match(document.querySelector('main').textContent, /Accessible donor records0/);
   await go('donors');
   click('[data-command="create"]');
+  assert.equal(document.querySelector('#server-donor [name="blood_type"]').value, '');
   submit('#server-donor', { name: '  ', municipality: 'Digos City', blood_type: 'O+' });
   assert.match(document.querySelector('[data-error="name"]').textContent, /two characters/);
   submit('#server-donor', { name: 'Fictional Persisted Donor', municipality: 'Digos City', blood_type: 'O+' });

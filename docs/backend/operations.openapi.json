@@ -611,6 +611,7 @@
       }
     },
     "/api/v1/inventory/{unit}": {
+      "description": "Unit details include data.allowed_actions, an array of permitted transition names for the current staff member. The server checks again on submission.",
       "parameters": [
         {
           "in": "path",
@@ -3618,6 +3619,11 @@
       "PublicAvailability": {
         "type": "object",
         "properties": {
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Server time used to evaluate snapshot freshness."
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -3694,6 +3700,7 @@
         },
         "required": [
           "state",
+          "checked_at",
           "data",
           "published_at",
           "valid_until",

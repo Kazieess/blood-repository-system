@@ -49,7 +49,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
       if (method === 'POST') { units.push({ ...body, id: unitId, status: 'pending', expired: false, verified_at: null, version: 1, history: [] }); return reply({ data: units[0] }, 201); }
       return reply({ ...collection(units), available_total: units.filter(row => row.status === 'available').length, components: [], locations: [] });
     }
-    if (route === `/api/v1/inventory/${unitId}`) return reply({ data: units[0] });
+    if (route === `/api/v1/inventory/${unitId}`) return reply({ data: { ...units[0], allowed_actions: ['verify', 'discard'] } });
     if (route === `/api/v1/inventory/${unitId}/transitions`) { units[0].status = 'available'; units[0].version = 2; units[0].verified_at = '2026-11-02T00:00:00Z'; return reply({ data: units[0] }); }
     if (route === '/api/v1/assignments') return reply({ ...collection([{ id: donorId, assignments_count: assignments.length }]), staff, clinical_permissions: grants });
     if (route === `/api/v1/assignments/${donorId}`) { if (method === 'PUT') assignments.push({ ...body, active: !body.revoke, version: 1 }); return reply({ data: assignments }); }
@@ -111,7 +111,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   click('#record-dialog [data-op="close"]'); click('[data-op="discard"]'); await waitFor(() => !document.querySelector('#record-dialog').open);
   await go('inventory'); assert.match(document.querySelector('main h1').textContent, /Blood inventory/);
   assert.match(document.querySelector('main').textContent, /across all inventory: 0.*linked to a completed donation/);
-  click('[data-op="unit-new"]'); fill('reference', 'QA-BAG-001'); fill('component', 'Fictional component'); fill('location', 'Fictional store'); fill('collected_at', '2026-11-01T10:00'); fill('expires_at', '2026-11-20T10:00'); fill('reason', 'Fictional source record');
+  click('[data-op="unit-new"]'); assert.equal(document.querySelector('[name="blood_type"]').value, ''); fill('blood_type', 'O+'); fill('reference', 'QA-BAG-001'); fill('component', 'Fictional component'); fill('location', 'Fictional store'); fill('collected_at', '2026-11-01T10:00'); fill('expires_at', '2026-11-20T10:00'); fill('reason', 'Fictional source record');
   await submit(); assert.equal(units.length, 0);
   click('#record-dialog [data-op="close"]'); await submit();
   assert.equal(units.length, 0, 'discard decision must not submit a reviewed unit');
@@ -120,7 +120,11 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.equal(document.querySelector('[name="reference"]').value, 'QA-BAG-001');
   await submit(); await waitFor(() => document.querySelector('[data-op="unit-action"]'));
   assert.equal(units[0].collected_at, '2026-11-01T02:00:00.000Z');
-  click('[data-op="unit-action"]'); document.querySelector('[name="verification_confirmed"]').checked = true; fill('reason', 'Authorized verification recorded'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
+  click('[data-op="unit-action"]'); assert.equal(document.querySelector('[name="action"]').value, '');
+  assert.equal(document.querySelector('[name="action"] option[value="release"]'), null);
+  fill('action', 'verify'); fill('reason', 'Authorized verification recorded');
+  await submit(); assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
+  document.querySelector('[name="verification_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
   await go(`assignments/${donorId}`); click('[data-op="assignment-new"]'); fill('user_id', '12'); document.querySelector('[name="grant_laboratory_read"]').checked = true; fill('reason', 'Assigned by Red Cross administrator'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.deepEqual(assignments[1].clinical_permissions, ['laboratory.read']);
   await go('catalog'); click('[data-op="catalog-new"]'); fill('key', 'qa_measurement'); fill('label', 'Fictional QA measurement'); fill('format', 'number'); fill('reason', 'Fictional catalog definition'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
