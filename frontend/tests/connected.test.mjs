@@ -122,6 +122,11 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await waitForPage('1 matching records');
   assert.match(browser.location.hash, /blood_type=B%2B/); assert.equal(document.querySelector('[name="q"]').value, 'Uncertain');
   assert.match(document.querySelector('main').textContent, /1 matching records/);
+  const filtered = browser.location.hash;
+  await go(document.querySelector('main a.person').getAttribute('href').slice(2));
+  await waitForPage('Donor information');
+  assert.equal(document.querySelector('main .back-link').getAttribute('href'), filtered);
+  assert.doesNotMatch(document.title, /Uncertain Save/);
   await go('audit?q=donor.corrected'); click('[data-command="audit-details"]');
   assert.match(document.querySelector('#record-dialog').textContent, /Fictional correction reason/); click('[data-command="close"]');
   click('[data-command="account"]'); assert.match(document.querySelector('#record-dialog').textContent, /staff@example.test/); click('[data-command="close"]');

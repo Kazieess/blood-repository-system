@@ -1,3 +1,25 @@
+.connected-workspace .recent-activity { padding: .9rem var(--panel-padding); background: var(--paper); line-height: 1.6; }
+.connected-workspace .report-summary { padding-block: 1rem; border-block: 1px solid var(--border); margin-bottom: 1rem; }
+.report-summary dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-block: .75rem; }
+.report-summary dl div { display: flex; gap: .5rem; align-items: baseline; }
+.report-summary dt { text-transform: capitalize; }
+.report-summary dd { margin: 0; font-weight: 600; }
+.report-summary p { color: var(--muted); font-size: .9rem; }
+.forecast-total { margin-block: .75rem; }
+.forecast-total strong { color: var(--navy); font-size: 1.3rem; }
+.forecast-series { margin: 1rem 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.forecast-series li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding-block: .6rem; border-top: 1px solid var(--border); }
+.forecast-series meter { width: 100%; min-width: 0; }
+.forecast-series strong { text-align: right; min-width: 5ch; }
+.connected-workspace :is(.workspace-mobile-records, .ops-actions, .pagination, .workspace-reference) :is(a, button) { min-height: 44px; }
+.connected-workspace .pagination > div { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .forecast-series li { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem; overflow-wrap: anywhere; }
+  .forecast-series meter { grid-row: 2; grid-column: 1 / -1; }
+  .connected-workspace .ops-actions > .button { width: 100%; }
+  .connected-workspace .workspace-mobile-records dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .connected-workspace .workspace-mobile-records dd { overflow-wrap: anywhere; }
+}
 .connected-workspace .sidebar { overflow-y: auto; }
 .connected-workspace .ops-actions, .connected-workspace .ops-links, .connected-workspace .ops-tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .connected-workspace .ops-links { margin-block: 16px; }
@@ -25,6 +47,20 @@
 @media (min-width: 768px) {
   .connected-workspace .ops-desktop { display: block; }
   .connected-workspace .ops-cards { display: none; }
+}
+/* The sidebar and overview shortcuts can narrow a panel even on a wide screen. */
+.connected-workspace .panel:has(> .workspace-desktop-table, > .ops-desktop) {
+  container-type: inline-size;
+  container-name: record-list;
+}
+@container record-list (max-width: 55rem) {
+  .connected-workspace :is(.workspace-desktop-table, .ops-desktop) { display: none; }
+  .connected-workspace .workspace-mobile-records { display: block; }
+  .connected-workspace .ops-cards { display: grid; }
+}
+@container record-list (min-width: 36rem) and (max-width: 55rem) {
+  .connected-workspace .workspace-mobile-records dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .connected-workspace .ops-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
   .connected-workspace .ops-links { display: grid; grid-template-columns: 1fr; }

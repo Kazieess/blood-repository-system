@@ -16,6 +16,19 @@ Staff operations use real sessions and persist records. Follow the [staff walkth
 
 Use fictional test data. Local browser testing writes to your configured development database; automated backend tests use isolated SQLite databases. Do not use a production database for these steps. A separate isolated MySQL 8.4.13 CI suite has passed; production environment validation remains separate work.
 
+### Rehearse the connected workspace
+
+From the project root after installing dependencies, run `npm.cmd run practice:settings -- --check`. The check creates isolated fictional records, starts a temporary server and signs in over HTTP. It reconciles the registry, profile, history, available and released inventory, inventory and donation reports, open alert, laboratory catalog and seven-day forecast. It exits after checking the responses.
+
+For a manual walkthrough, run `npm.cmd run practice:settings`, choose a practice password and open http://127.0.0.1:8012/workspace in a private window. Sign in as `practice@example.test`. Each launch starts fresh. Use only this practice window while recording.
+
+- [ ] Confirm the overview distinguishes recent registrations from the account-wide donor count. Filter the registry by O+, open the assigned profile and compare the 12 completed donations with history. Use Back to donor registry and confirm O+ remains selected.
+- [ ] Check that all 12 units are released and none are available. Open the out-of-stock alert without changing it.
+- [ ] Open Inventory reports, select O+ and apply. Compare the released subtotal with inventory. Check Donation reports for 12 completed events. Page summaries cover displayed groups only. CSV exports use the last applied filters across pages.
+- [ ] Review the forecast scope, selected method, seven daily estimates and historical errors. Synthetic history demonstrates software behavior only.
+- [ ] Use Tab and Enter to navigate links. At 320, 390, 768, 1024, 1280 and 1440 CSS pixels check that actions remain reachable. Check 200% zoom and verify the daily values are readable without interpreting bar colors.
+- [ ] Sign out, close the private window and stop the terminal with Ctrl+C.
+
 ## 2. Open the project folder
 
 Open a PowerShell terminal in VS Code, or use your existing PowerShell window. Enter:

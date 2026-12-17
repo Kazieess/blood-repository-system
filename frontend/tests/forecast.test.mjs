@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { releaseForecast } from '../src/forecast-views.js';
 
 const ready = () => ({ data: { status: 'ready', scope: { blood_type: 'O+', component: 'Test component', location: 'Test location' }, generated_at: '2026-12-01T00:00:00Z', cutoff_date: '2026-11-30', model: { name: 'Ridge', version: 'test-v1' }, evaluation: { selected_method: 'baseline', model_mae: 2, baseline_mae: 1, validation_from: '2026-11-24', validation_to: '2026-11-30' }, history: [{ date: '2026-11-30', units: 2 }], forecast: Array.from({ length: 7 }, (_, i) => ({ date: `2026-12-0${i + 1}`, units: 2.5 })) } });
+test('weekly totals and accessible daily values handle zero estimates', () => {
+  const response = ready();
+  assert.match(releaseForecast({ data: response }), /17\.50 units/);
+  for (const day of response.data.forecast) day.units = 0;
+  const html = releaseForecast({ data: response });
+  assert.match(html, /0\.00 units/);
+  assert.equal(html.match(/max="1" value="0"/g).length, 7);
+  assert.equal(html.match(/class="sr-only">units/g).length, 7);
+});
+
 test('forecasts show real estimates, baseline selection, evaluation and advisory limits', () => {
   const html = releaseForecast({ data: ready() });
   assert.match(html, /Recent-average baseline/);

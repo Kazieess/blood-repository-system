@@ -10,6 +10,7 @@ const dialog = document.querySelector('#record-dialog');
 if (!(main instanceof HTMLElement) || !(dialog instanceof HTMLDialogElement)) throw new Error('Workspace elements are missing.');
 let user = null; let currentDonor = null; let editingDonor = null; let latestConflict = null;
 let pendingKey = null; let initialValues = ''; let loadController; let generation = 0; let lastTrigger;
+let registryQuery = '';
 let loadedAudit = []; let toastTimer; let renderedHash = ''; let loginBusy = false;
 const sectionLabels = { overview: 'Overview', donors: 'Donor registry', audit: 'Audit trail', guide: 'Workspace guide', ...operationLabels };
 const allowed = permission => view.has(user, permission);
@@ -73,6 +74,7 @@ async function render(focus = true) {
   operations.clear();
   const requestId = ++generation; loadController?.abort(); loadController = new AbortController();
   const current = route(); currentDonor = null; loadedAudit = []; renderedHash = location.hash;
+  if (!user || !['donors', 'donations', 'clinical', 'trace', 'assignments'].includes(current.section)) registryQuery = '';
   updateShell(current.section);
   if (!user) {
     main.removeAttribute('aria-busy');
@@ -95,8 +97,13 @@ async function render(focus = true) {
       if (!allowed('donors.read')) throw new ApiError('Your account cannot access donor records.', 403);
       if (current.id) {
         const result = await api.donor(current.id, loadController.signal); if (requestId !== generation) return;
-        currentDonor = result.data; html = view.profile(currentDonor) + operations.profileLinks(currentDonor);
-      } else html = view.registry(user, await api.donors(current.params, loadController.signal), current.params);
+        currentDonor = result.data; html = view.profile(currentDonor, operations.profileLinks(currentDonor), registryQuery);
+      } else {
+        const result = await api.donors(current.params, loadController.signal);
+        if (requestId !== generation) return;
+        registryQuery = current.params.toString();
+        html = view.registry(user, result, current.params);
+      }
     } else if (current.section === 'audit') {
       if (!allowed('audit.read')) throw new ApiError('Your account cannot access the audit trail.', 403);
       const result = await api.audit(current.params, loadController.signal); if (requestId !== generation) return;
@@ -105,7 +112,7 @@ async function render(focus = true) {
     else if (operations.supports(current.section)) html = await operations.render(current.section, current.id, current.params, loadController.signal);
     else throw new ApiError('This page does not exist.', 404);
     if (requestId !== generation) return;
-    main.innerHTML = html; document.title = `${currentDonor?.name ?? sectionLabels[current.section] ?? 'Workspace'} | Blood Repository`;
+    main.innerHTML = html; document.title = `${currentDonor ? 'Donor profile' : sectionLabels[current.section] ?? 'Workspace'} | Blood Repository`;
     if (focus) main.focus();
   } catch (error) {
     if (requestId !== generation || error?.name === 'AbortError') return;

@@ -91,7 +91,22 @@ async function verifyWorkspace() {
       || !fields.data.some(f => f.key === 'practice_reference') || forecast.data.status !== 'ready') {
       throw Error('Authenticated practice settings check failed.');
     }
-    console.log('Verified staff sign-in, stock alert, catalog and ready forecast over HTTP.');
+    const read = async path => (await request('/api/v1/' + path)).json();
+    const registry = await read('donors?blood_type=O%2B');
+    const donor = registry.data[0];
+    if (registry.meta.total !== 1 || donor?.donation_count !== 12) throw Error('Practice registry counts failed.');
+    const profile = await read('donors/' + donor.id);
+    const history = await read('donors/' + donor.id + '/donations');
+    const stock = await read('inventory?status=available');
+    const released = await read('inventory?status=released');
+    const report = await read('reports/inventory?blood_type=O%2B');
+    const events = await read('reports/donations');
+    if (profile.data.donation_count !== history.completed_count || history.completed_count !== 12
+      || stock.available_total !== 0 || stock.meta.total !== 0 || released.meta.total !== 12
+      || report.data.length !== 1 || report.data[0].stock_state !== 'released' || Number(report.data[0].units) !== 12
+      || events.data.reduce((sum, row) => sum + Number(row.units), 0) !== 12
+      || forecast.data.forecast.length !== 7) throw Error('Practice walkthrough totals did not reconcile.');
+    console.log('Verified sign-in, registry, history, inventory, reports, stock alert, catalog and seven-day forecast over HTTP.');
   } finally {
     server.kill();
     await stopped;
