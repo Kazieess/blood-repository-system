@@ -32,8 +32,10 @@ class StaffController extends Controller
         $this->permit($request);
         $input = $request->validate(['q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1']]);
         $query = User::with('role');
-        if (! empty($input['q'])) {
-            $query->where(fn ($q) => $q->where('name', 'like', '%'.$input['q'].'%')->orWhere('email', 'like', '%'.$input['q'].'%'));
+        if (isset($input['q'])) {
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $input['q']).'%';
+            $query->where(fn ($q) => $q->whereRaw("name LIKE ? ESCAPE '!'", [$pattern])
+                ->orWhereRaw("email LIKE ? ESCAPE '!'", [$pattern]));
         }
         $rows = $query->orderBy('id')->paginate(20);
 

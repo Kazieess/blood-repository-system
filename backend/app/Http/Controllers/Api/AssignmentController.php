@@ -19,7 +19,7 @@ class AssignmentController extends Controller
     {
         abort_unless($request->user()->hasPermission('assignments.manage'), 403);
         $input = $request->validate(['donor_id' => ['nullable', 'uuid'], 'page' => ['nullable', 'integer', 'min:1']]);
-        $donors = Donor::query()->when($input['donor_id'] ?? null, fn ($query, $id) => $query->whereKey($id))->select(['id', 'created_at'])->withCount(['assignments' => fn ($query) => $query->where('active', true)])->latest()->paginate(10);
+        $donors = Donor::query()->when($input['donor_id'] ?? null, fn ($query, $id) => $query->whereKey($id))->select(['id', 'created_at'])->withCount(['assignments' => fn ($query) => $query->where('active', true)])->latest()->orderBy('id')->paginate(10);
 
         return response()->json(['data' => $donors->items(), 'meta' => ['total' => $donors->total(), 'current_page' => $donors->currentPage(), 'last_page' => $donors->lastPage()], 'staff' => User::where('active', true)->whereHas('role', fn ($query) => $query->whereIn('name', ['Red Cross Administrator', 'Red Cross Personnel', 'Barangay Health Coordinator']))->get(['id', 'name']), 'clinical_permissions' => DonorAssignment::CLINICAL]);
     }
