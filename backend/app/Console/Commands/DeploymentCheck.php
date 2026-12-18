@@ -21,9 +21,11 @@ class DeploymentCheck extends Command
         ] : [
             'Production environment selected' => app()->environment('production'),
             'Debug output disabled' => ! config('app.debug'),
-            'HTTPS application URL' => str_starts_with((string) config('app.url'), 'https://'),
+            'HTTPS application origin without path or credentials' => RepositoryConfiguration::productionOriginValid(),
             'Secure HTTP-only session cookies' => config('session.secure') && config('session.http_only'),
-            'Intended MySQL connection selected' => config('database.default') === 'mysql',
+            'Intended MySQL connection selected' => config('database.default') === 'mysql' && config('database.connections.mysql.driver') === 'mysql',
+            'Persistent session driver' => ! in_array(config('session.driver'), ['array', 'null', null], true),
+            'Persistent scheduler cache' => ! in_array(config('cache.default'), ['array', 'null', null], true),
         ];
         $checks += [
             'Application key configured' => filled(config('app.key')),
@@ -41,14 +43,16 @@ class DeploymentCheck extends Command
         $checks['Scheduler heartbeat within five minutes'] = $this->recent('repository.scheduler_heartbeat');
         $checks['Stock reconciliation succeeded within five minutes'] = $this->recent('repository.stock_reconciled_at');
         if (config('repository.password_reset_email')) {
-            $checks['Recovery email uses a direct SMTP transport'] = RepositoryConfiguration::recoveryEnabled();
+            $checks['Recovery email configuration'] = RepositoryConfiguration::recoveryEnabled();
         } else {
             $this->line('Recovery email is disabled. Staff can request administrator assistance.');
         }
         if (config('repository.backup_at') !== null) {
             $checks['Backup schedule uses SQLite and a valid Philippine time'] = RepositoryConfiguration::backupTime() !== null;
         } else {
-            $this->line('Daily local snapshots are disabled. Set REPOSITORY_BACKUP_AT after the schedule is approved.');
+            $this->line(config('database.default') === 'mysql'
+                ? 'Use a separately verified MySQL backup and restore process. Leave REPOSITORY_BACKUP_AT unset.'
+                : 'Daily local snapshots are disabled. Set REPOSITORY_BACKUP_AT after the schedule is approved.');
         }
         $this->table(['Configuration check', 'Result'], collect($checks)->map(fn ($pass, $name) => [$name, $pass ? 'PASS' : 'NOT READY'])->values()->all());
         $this->line('Configuration checks only. Hosting, TLS, MySQL recovery, offsite storage, mail delivery, load and browser acceptance require separate evidence.');

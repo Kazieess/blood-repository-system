@@ -10,9 +10,11 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class StaffSecurityTest extends TestCase
@@ -148,6 +150,45 @@ class StaffSecurityTest extends TestCase
         $this->assertSame(2, $user->fresh()->session_version);
         $this->actingAs($user->fresh(), 'web')->withSession(['account_session_version' => 1]);
         $this->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_production_reset_links_require_a_valid_origin_and_secure_smtp_settings(): void
+    {
+        config([
+            'app.env' => 'production',
+            'repository.password_reset_email' => true,
+            'mail.from.address' => 'recovery@staff.example.test',
+            'mail.default' => 'secure_test',
+            'mail.mailers.secure_test' => ['transport' => 'smtp', 'host' => 'smtp.example.test', 'port' => 465, 'scheme' => 'smtps'],
+            'mail.mailers.plain_test' => ['transport' => 'smtp', 'host' => 'smtp.example.test', 'port' => 587, 'require_tls' => false],
+        ]);
+        foreach (['https://', 'http://staff.example.test', 'https://localhost', 'https://127.0.0.1', 'https://staff.example.test/path', 'https://test@staff.example.test', 'https://staff.example.test?query=1'] as $url) {
+            config(['app.url' => $url]);
+            $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
+        }
+        config(['app.url' => 'https://staff.example.test']);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', true);
+        $ses = ['transport' => 'smtp', 'host' => 'email-smtp.ap-southeast-1.amazonaws.com', 'port' => 465, 'scheme' => 'smtps'];
+        config(['mail.default' => 'missing_credentials', 'mail.mailers.missing_credentials' => $ses]);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
+        config(['mail.default' => 'configured_test', 'mail.mailers.configured_test' => [...$ses, 'username' => 'fictional', 'password' => 'fictional']]);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', true);
+        config(['mail.default' => 'plain_test']);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
+        config(['mail.default' => 'secure_test', 'mail.from.address' => 'hello@example.com']);
+        $this->getJson('/api/v1/auth/recovery')->assertOk()->assertJsonPath('email_recovery_enabled', false);
+    }
+
+    public function test_mail_outage_returns_the_same_public_message_and_logs_only_a_reference(): void
+    {
+        config(['repository.password_reset_email' => true, 'mail.default' => 'smtp']);
+        Log::spy();
+        Password::shouldReceive('sendResetLink')->once()->andThrow(new TransportException('Private test diagnostic'));
+        Password::shouldReceive('sendResetLink')->once()->andReturn(Password::INVALID_USER);
+        $failed = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'qa@example.test'])->assertOk();
+        $unknown = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'unknown@example.test'])->assertOk();
+        $this->assertSame($unknown->json(), $failed->json());
+        Log::shouldHaveReceived('warning')->once()->with('Recovery mail transport failed.', ['request_id' => $failed->headers->get('X-Request-ID')]);
     }
 
     public function test_email_recovery_is_disabled_until_configured_and_avoids_account_enumeration(): void

@@ -2,18 +2,20 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Support\RepositoryConfiguration;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\RepositoryConfiguration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class PasswordController extends Controller
 {
@@ -31,9 +33,13 @@ class PasswordController extends Controller
     {
         $input = $request->validate(['email' => ['required', 'email', 'max:255']]);
         abort_unless(RepositoryConfiguration::recoveryEnabled(), 503);
-        Password::sendResetLink(['email' => strtolower($input['email']), 'active' => true]);
+        try {
+            Password::sendResetLink(['email' => strtolower($input['email']), 'active' => true]);
+        } catch (TransportExceptionInterface) {
+            Log::warning('Recovery mail transport failed.', ['request_id' => $request->attributes->get('request_id')]);
+        }
 
-        return response()->json(['message' => 'If an active account matches, a reset link will be sent. Check your inbox or contact your administrator.']);
+        return response()->json(['message' => 'If your account is active, check your inbox for a reset link. If no message arrives, contact your administrator.']);
     }
 
     public function reset(Request $request): JsonResponse
