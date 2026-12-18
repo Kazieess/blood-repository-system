@@ -19,7 +19,7 @@ class AvailabilityController extends Controller
     {
         $record = AvailabilitySnapshot::orderByDesc('sequence')->first();
         $checkedAt = now();
-        $state = ! $record || $record->withdrawn_at ? 'unavailable' : ($record->valid_until->lessThanOrEqualTo($checkedAt) ? 'stale' : 'available');
+        $state = ! $record || $record->withdrawn_at ? 'unavailable' : $this->publicationState($record, $checkedAt);
 
         return response()->json(['state' => $state, 'checked_at' => $checkedAt->toISOString(), 'data' => $state === 'available' ? $record->payload : [], 'published_at' => $record?->published_at?->toISOString(), 'valid_until' => $record?->valid_until?->toISOString(), 'facility_contact' => $state === 'available' ? $record->facility_contact : null, 'message' => 'Availability is a published snapshot, not a reservation or guarantee of release. Contact authorized staff to confirm.'])->header('Cache-Control', 'no-store');
     }
@@ -28,7 +28,28 @@ class AvailabilityController extends Controller
     {
         abort_unless($request->user()->hasPermission('availability.publish'), 403);
 
-        return response()->json(['data' => AvailabilitySnapshot::orderByDesc('sequence')->limit(10)->get(['id', 'payload', 'published_at', 'valid_until', 'withdrawn_at']), 'locations' => BloodUnit::distinct()->orderBy('location')->pluck('location')]);
+        $history = AvailabilitySnapshot::orderByDesc('sequence')->limit(10)
+            ->get(['id', 'payload', 'published_at', 'valid_until', 'withdrawn_at']);
+        $checkedAt = now();
+        $history->each(function (AvailabilitySnapshot $record, int $index) use ($checkedAt): void {
+            $record->state = $this->publicationState($record, $checkedAt, $index === 0);
+        });
+
+        return response()->json([
+            'data' => $history,
+            'checked_at' => $checkedAt->toISOString(),
+            'locations' => BloodUnit::distinct()->orderBy('location')->pluck('location'),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    private function publicationState(AvailabilitySnapshot $record, Carbon $checkedAt, bool $latest = true): string
+    {
+        return match (true) {
+            $record->withdrawn_at !== null => 'withdrawn',
+            ! $latest => 'superseded',
+            $record->valid_until->lessThanOrEqualTo($checkedAt) => 'stale',
+            default => 'available',
+        };
     }
 
     public function publish(Request $request): JsonResponse
@@ -103,6 +124,7 @@ class AvailabilityController extends Controller
             if ($record->withdrawn_at) {
                 return;
             }
+            abort_if(AvailabilitySnapshot::where('sequence', '>', $record->sequence)->exists(), 409);
             $record->update(['withdrawn_at' => now()]);
             AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'availability.withdrawn', 'subject_id' => $snapshot, 'reason' => $input['reason'], 'changed_fields' => ['withdrawn_at'], 'request_id' => $request->attributes->get('request_id')]);
         });

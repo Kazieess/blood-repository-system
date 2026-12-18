@@ -109,6 +109,34 @@ class ReportAvailabilityTest extends TestCase
         $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonPath('state', 'unavailable');
     }
 
+    public function test_history_uses_server_time_and_never_reactivates_an_older_publication(): void
+    {
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $this->stock($admin);
+        $this->freezeSecond();
+        $body = ['location' => 'Fictional store', 'public_label' => 'QA Center', 'confirmed' => true, 'reason' => 'QA totals'];
+        $ids = [];
+        foreach ([30, 5] as $minutes) {
+            $ids[] = $this->postJson('/api/v1/publications', [...$body, 'valid_minutes' => $minutes],
+                ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        }
+        [$older, $id] = $ids;
+        $this->postJson('/api/v1/publications/'.$older.'/withdraw', ['reason' => 'Old dialog'])->assertConflict();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'availability.withdrawn']);
+        $this->assertNull(AvailabilitySnapshot::findOrFail($older)->withdrawn_at);
+        $this->getJson('/api/v1/publications')->assertOk()->assertJsonPath('checked_at', now()->toISOString())
+            ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.state', 'available')
+            ->assertJsonPath('data.1.state', 'superseded');
+        $this->travel(5)->minutes();
+        $this->getJson('/api/v1/publications')->assertJsonPath('data.0.state', 'stale');
+        $this->getJson('/api/v1/public/availability')->assertJsonPath('state', 'stale')->assertJsonCount(0, 'data');
+        $this->postJson('/api/v1/publications/'.$id.'/withdraw', ['reason' => 'QA withdrawal'])->assertOk();
+        $this->getJson('/api/v1/publications')->assertJsonPath('data.0.state', 'withdrawn')
+            ->assertJsonPath('data.1.state', 'superseded');
+        $this->getJson('/api/v1/public/availability')->assertJsonPath('state', 'unavailable')->assertJsonCount(0, 'data');
+    }
+
     public function test_optional_public_contact_follows_publication_approval_and_expiry(): void
     {
         $admin = $this->staff();

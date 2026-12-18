@@ -45,7 +45,23 @@ export function reports({ data, params, section }) {
       : `<div class="empty-state"><h2>${data.meta.total ? 'No groups on this page' : 'No matching report groups'}</h2><p>${data.meta.total ? 'Return to the first page to review the current results.' : 'Adjust the date range or reset the filters.'}</p></div>`) + pagination);
 }
 export function publications({ data }) {
-  return heading('PUBLIC AVAILABILITY', 'Publish approved stock counts', 'Publish a selected storage location under an approved public label. No donor records or bag references are published.', action('Prepare publication', 'publication-new', '', true)) + notice('Publishing replaces the current public snapshot. Stock changes or the first included expiry mark it stale. Visitors see no stale counts.') + '<p><a class="text-link" href="/availability" target="_blank" rel="noopener">Open connected public availability</a></p>' + wrap(records(['Published', 'Valid until', 'State', 'Action'], data.data.map(row => [e(timestamp(row.published_at)), e(timestamp(row.valid_until)), row.withdrawn_at ? 'Withdrawn' : new Date(row.valid_until) <= new Date() ? 'Stale' : 'Within validity period', row.withdrawn_at ? '' : action('Withdraw publication', 'publication-withdraw', row.id)]), 'Recent publications'));
+  const labels = new Map([
+    ['available', 'Published'], ['stale', 'Stale'], ['withdrawn', 'Withdrawn'], ['superseded', 'Replaced'],
+  ]);
+  const rows = data.data.map(row => [
+    e(timestamp(row.published_at)), e(timestamp(row.valid_until)), labels.get(row.state) ?? 'Status unavailable',
+    ['available', 'stale'].includes(row.state) ? action('Withdraw publication', 'publication-withdraw', row.id) : '—',
+  ]);
+  const controls = data.locations.length ? action('Prepare publication', 'publication-new', '', true) : '';
+  const history = rows.length
+    ? records(['Published', 'Valid until', 'State', 'Action'], rows, 'Recent publications')
+    : '<p>No availability updates have been published.</p>';
+  return heading('PUBLIC AVAILABILITY', 'Publish approved stock counts', 'Publish a selected storage location under an approved public label. No donor records or bag references are published.', controls)
+    + notice(data.locations.length
+      ? 'Only the latest publication can appear publicly. Stock changes or the first included expiry make it stale. Withdrawing it keeps earlier publications hidden.'
+      : 'Register inventory at a storage location before preparing a publication.')
+    + `<p>${data.checked_at ? 'Status checked ' + e(timestamp(data.checked_at)) + ' · ' : ''}<button class="text-button" data-command="retry">Refresh status</button> · <a class="text-link" href="/availability" target="_blank" rel="noopener">View public availability</a></p>`
+    + wrap(history);
 }
 export function staff({ data, params }) {
   return heading('SYSTEM ADMINISTRATION', 'Staff accounts', 'Changing role or active status invalidates prior sessions and revokes donor assignments and clinical grants.', action('Create staff account', 'staff-new', '', true)) + wrap('<form class="filters" data-filter-form="staff">' + input('q', 'Name or email', params.get('q'), 'search', 'maxlength="120"') + '<button class="button secondary">Search</button></form>' + records(['Name', 'Email', 'Role', 'State', 'Manage'], data.data.map(row => [e(row.name), e(row.email), e(row.role), row.active ? 'Active' : 'Inactive', action('Edit account', 'staff-edit', row.id)]), 'Staff directory') + pager({ ...data.meta, from: (data.meta.current_page - 1) * 20 + 1 }, params, 'staff', data.data.length));

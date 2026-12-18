@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { availabilityView, publicationLifetime } from '../src/public-views.js';
-import { reports } from '../src/management-views.js';
+import { reports, publications } from '../src/management-views.js';
+
+test('staff history uses the server status even when the device clock differs', () => {
+  const row = { published_at: '2020-01-01T00:00:00Z', valid_until: '2020-01-01T01:00:00Z' };
+  const data = ['available', 'superseded', 'withdrawn', 'unknown'].map(state => ({ ...row, state, id: state }));
+  const html = publications({ data: { data, locations: ['QA'], checked_at: row.published_at } });
+  assert.match(html, /Status checked/);
+  assert.match(html, /data-id="available"/);
+  assert.match(html, /Replaced/);
+  assert.match(html, /Withdrawn/);
+  assert.doesNotMatch(html, /data-id="(superseded|withdrawn|unknown)"/);
+  const empty = publications({ data: { data: [], locations: [] } });
+  assert.match(empty, /Register inventory/);
+  assert.doesNotMatch(empty, /publication-new/);
+});
 test('publication expiry follows server time and deducts time in transit', () => {
   const snapshot = { state: 'available', checked_at: '2020-01-01T00:00:00Z', valid_until: '2020-01-01T00:00:01Z', data: [] };
   assert.equal(publicationLifetime(snapshot, 300), 700);
