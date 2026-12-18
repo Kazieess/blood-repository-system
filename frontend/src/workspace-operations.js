@@ -10,6 +10,36 @@ import { releaseForecast } from './forecast-views.js';
 const get = (path, signal) => request('/api/v1' + path, { signal });
 const enc = encodeURIComponent;
 export const toInstant = value => new Date(`${value}${value.length === 16 ? ':00' : ''}+08:00`).toISOString();
+function confirmedSave({ kind, item }, body, result) {
+  const data = result?.data;
+  if (kind === 'assignment') {
+    return Array.isArray(data) && data.some(row => row.user_id === body.user_id
+      && row.active === !body.revoke && row.version === body.version + 1);
+  }
+  if (kind === 'withdraw' || kind === 'source') return typeof result?.message === 'string' && !!result.message.trim();
+  if (kind === 'restore') return typeof data?.copy_id === 'string' && !!data.copy_id.trim()
+    && data.integrity === 'ok' && data.counts_match === true;
+  if (kind === 'backup') return !!data?.id && data.status === 'completed';
+  const id = data?.id;
+  const validId = typeof id === 'string' ? !!id.trim() : Number.isSafeInteger(id) && id > 0;
+  return validId && (!item || item.id === id);
+}
+
+function saveError(error, kind) {
+  const messages = [error instanceof ApiError ? error.message : 'The operation could not complete.'];
+  messages.push(...Object.values(error.errors ?? {}).flat());
+  if (error.requestId) messages.push('Reference: ' + error.requestId);
+  if (error.status === 409) {
+    messages.push(kind === 'withdraw'
+      ? 'A newer publication exists. Close this form and refresh status before continuing.'
+      : 'Your entries are retained. Check the latest record before preparing another change.');
+  }
+  if (error.status === 0 || error.status >= 500) {
+    messages.push('The save was not confirmed. Check the saved records before trying again.');
+  }
+  return messages.join(' ');
+}
+
 export class WorkspaceOperations {
   constructor(context) {
     this.context = context;
@@ -193,8 +223,11 @@ export class WorkspaceOperations {
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
       const body = op === 'acknowledge' ? { condition: this.record(trigger.dataset.id).condition } : {};
       try {
-        await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body });
+        const result = await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body });
         if (active !== this.state || !this.context.user()) return;
+        const confirmed = op === 'acknowledge' ? result?.data?.acknowledged === true
+          : Number.isFinite(Date.parse(result?.data?.reconciled_at));
+        if (!confirmed) throw new ApiError('The alert update was not confirmed. Refresh alerts before trying again.', 0);
         this.stopAlerts();
         await this.context.refresh();
         if (this.context.user()) this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.');
@@ -215,6 +248,10 @@ export class WorkspaceOperations {
       try {
         const result = await request('/api/v1/reports/' + enc(state.kind) + '/export?' + state.params, { method: 'POST', body: {} });
         if (this.state !== state || !this.context.user()) return;
+        if (typeof result?.csv !== 'string' || !result.csv.trim() || result.filename !== state.kind + '-report.csv'
+            || !Number.isSafeInteger(result.row_count) || result.row_count < 0) {
+          throw new ApiError('The report was incomplete. No file was downloaded.', 0);
+        }
         const url = URL.createObjectURL(new Blob([result.csv], { type: 'text/csv;charset=utf-8' }));
         const link = document.createElement('a'); link.href = url; link.download = result.filename; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         this.context.toast(result.row_count + ' aggregate rows exported.');
@@ -390,6 +427,7 @@ export class WorkspaceOperations {
     try {
       const result = await request('/api/v1' + path, { method, body, headers: { 'Idempotency-Key': current.key } });
       if (this.formState !== current || !this.context.user()) return;
+      if (!confirmedSave(current, body, result)) throw new ApiError('The server returned an incomplete response.', 0);
       this.context.dialog.close();
       if (['unit', 'transition', 'rule'].includes(current.kind)) this.stopAlerts();
       if (current.kind === 'unit') this.context.navigate(`inventory/${result.data.id}`); else await this.context.refresh();
@@ -399,7 +437,7 @@ export class WorkspaceOperations {
       if (this.formState !== current || !this.context.user()) return;
       if ([401, 419].includes(error.status)) { this.context.expired(); return; }
       if ([403, 404].includes(error.status)) { await this.failure(error); return; }
-      region.textContent = (error instanceof ApiError ? error.message : 'The operation could not complete.') + ' ' + Object.values(error.errors ?? {}).flat().join(' ') + (error.requestId ? ` Reference: ${error.requestId}` : '') + (error.status === 409 && current.kind === 'withdraw' ? ' A newer publication exists. Close this form and refresh status before continuing.' : error.status === 409 ? ' Your entries are retained. Close this form and refresh the record before preparing a new correction.' : '') + (error.status === 0 ? ' The save was not confirmed. Check saved records or retry the unchanged entry.' : '');
+      region.textContent = saveError(error, current.kind);
       if (error.status === 422) {
         this.entryStep(form);
         const fields = {};

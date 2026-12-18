@@ -21,6 +21,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   const assignments = [{ user_id: 11, active: true, clinical_permissions: grants, version: 1 }];
   let signedIn = true; let loseReply = true; let alertUnread = 1;
   let rejectLocation;
+  let incompleteReply = true;
   const reply = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const collection = data => ({ data, meta: { total: data.length, current_page: 1, last_page: 1 } });
   globalThis.fetch = async (path, options = {}) => {
@@ -42,6 +43,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
           rejectLocation = () => resolve(reply({ message: 'Check entries.', errors: { location: ['Check this location.'] } }, 422));
         });
         if (loseReply) { loseReply = false; throw new TypeError('Fictional lost network response'); }
+        if (incompleteReply) { incompleteReply = false; return reply({}, 201); }
         donations.push({ ...body, id: 'event-1', status: 'completed', version: 1 }); donor.donation_count = 1; return reply({ data: donations[0] }, 201);
       }
       return reply({ ...collection(donations), completed_count: donor.donation_count });
@@ -68,7 +70,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
       if (method === 'POST') { backups.push({ id: options.headers['Idempotency-Key'], status: 'completed', bytes: 1200, completed_at: '2026-11-09T00:00:00Z' }); return reply({ data: backups[0] }); }
       return reply({ ...collection(backups), supported: true, schedule_pht: null });
     }
-    if (route.endsWith('/restore-copy')) return reply({ data: { copy_id: 'isolated-qa-copy' } });
+    if (route.endsWith('/restore-copy')) return reply({ data: { copy_id: 'isolated-qa-copy', integrity: 'ok', counts_match: true } });
     throw new Error(`Unplanned frontend fixture request: ${method} ${route}`);
   };
   const waitFor = async predicate => { for (let count = 0; count < 100; count++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 5)); } assert.ok(predicate(), 'UI did not reach the expected state'); };
@@ -103,9 +105,14 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   fill('location', 'Corrected collection'); await submit();
   assert.equal(document.querySelector('[name="location"]').hasAttribute('aria-invalid'), false);
   await submit(); assert.match(document.querySelector('.form-error').textContent, /not confirmed/); assert.equal(document.querySelector('[name="reference"]').value, 'QA-DOC-001');
+  await submit();
+  assert.ok(document.querySelector('#record-dialog').open);
+  assert.match(document.querySelector('.form-error').textContent, /incomplete response/);
+  assert.equal(document.querySelector('[name="reference"]').value, 'QA-DOC-001');
   await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   const donationWrites = writes.filter(row => row.route.endsWith('/donations'));
   assert.equal(donationWrites[1].key, donationWrites[2].key, 'unchanged retry retains its key');
+  assert.equal(donationWrites[2].key, donationWrites[3].key);
   assert.equal(donations.length, 1);
   click('[data-op="donation-new"]'); fill('reference', 'QA-UNSAVED'); click('#record-dialog [data-op="close"]');
   assert.equal(document.querySelector('.ops-discard').hidden, false); click('[data-op="keep"]'); assert.equal(document.querySelector('[name="reference"]').value, 'QA-UNSAVED');

@@ -52,6 +52,10 @@ List routes commonly return `data` plus `meta` for pagination. Use endpoint-spec
 
 ## Writes and errors
 
+Clinical write permissions and read permissions are separate for each donor and category. Create, retry and correction responses for a writer without read access contain only `data.id`, `data.version` and `data.status`. They omit the clinical payload, source, reviewer and other private fields. A revoked assignment blocks further submissions. A review requires both read and review access. Revision history accepts positive page numbers.
+
+Keep the form open until the response confirms the requested operation. For example, verify the saved record ID, the updated assignment and version, or the isolated recovery copy ID with successful integrity and count checks. An incomplete reply can follow a committed change. Check saved records before retrying, and keep the original key for an unchanged retry. A report download requires CSV content, the expected report filename and a nonnegative row count.
+
 Create routes for donors, donations, units, clinical entries, staff, publications, and backups use an `Idempotency-Key`. Generate a UUID once for the intended submission. When delivery is uncertain, retry the identical body with the original key only where supported. Generate a new key for a different submission. Correction routes with a `version` field require the latest saved record version and the reason when applicable. A stale version requires reviewing the newer record before resubmitting.
 
 | HTTP result | Client response |

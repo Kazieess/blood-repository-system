@@ -38,11 +38,11 @@ class AssignmentController extends Controller
         Donor::findOrFail($donor);
         $input = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'version' => ['required', 'integer', 'min:0'], 'clinical_permissions' => ['present', 'array', 'max:9'], 'clinical_permissions.*' => ['string', 'distinct', Rule::in(DonorAssignment::CLINICAL)], 'reason' => ['required', 'string', 'min:3', 'max:500'], 'revoke' => ['sometimes', 'boolean']]);
         $input['version'] = (int) $input['version'];
-        $staff = User::findOrFail($input['user_id']);
-        abort_unless(! empty($input['revoke']) || $staff->hasPermission('donors.read'), 422, 'Choose active operational staff.');
         DB::transaction(function () use ($request, $donor, $input): void {
+            $staff = User::whereKey($input['user_id'])->lockForUpdate()->firstOrFail();
+            abort_unless(! empty($input['revoke']) || $staff->hasPermission('donors.read'), 422, 'Choose active operational staff.');
             $query = DonorAssignment::where('donor_id', $donor)->where('user_id', $input['user_id']);
-            $record = (clone $query)->first();
+            $record = (clone $query)->lockForUpdate()->first();
             abort_if(($record?->version ?? 0) !== $input['version'], 409);
             if ($record) {
                 $match = $query->where('version', $input['version']);

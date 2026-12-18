@@ -43,7 +43,7 @@ class StockAlertController extends Controller
                     abort_if(StockRule::whereKey($record->id)->where('version', $input['version'])->update([...$fields, 'version' => DB::raw('version + 1'), 'updated_at' => now()]) !== 1, 409);
                     $record->refresh();
                 } else {
-                    abort_unless($input['version'] === 0, 409);
+                    abort_unless((int) $input['version'] === 0, 409);
                     $record = StockRule::create([...$fields, 'version' => 1]);
                 }
                 AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.rule.saved', 'subject_id' => (string) $record->id, 'reason' => $input['reason'], 'changed_fields' => ['stock_rule', 'recipients'], 'request_id' => $request->attributes->get('request_id')]);
