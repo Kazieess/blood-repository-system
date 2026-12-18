@@ -4,6 +4,8 @@ Davao del Sur Blood Repository and Donor Monitoring System: a public availabilit
 
 The connected workspace implements session authentication, explicit Red Cross assignments, donation history/counts, controlled inventory, recipient-scoped alerts, encrypted clinical entries/revisions, restricted audit and actual local SQLite backup/isolated recovery. It also includes donation-to-unit traceability, aggregate reports/CSV exports, explicit public stock publication, staff-account administration and password recovery/change workflows. See [the improvements walkthrough](frontend/IMPROVEMENTS.md) and [implementation decisions](docs/backend/OPERATIONS.md). No clinical test panels, thresholds or automated medical decisions are seeded.
 
+See the [hosting, email and SMS guide](docs/HOSTING-EMAIL-SMS.md) for provider recommendations, pricing examples, deployment checks, the isolated mail test and approval steps.
+
 ## Start an already configured local system
 
 From the project root in a Windows terminal:
@@ -13,6 +15,14 @@ From the project root in a Windows terminal:
 ```
 
 Keep the terminal open and visit **http://127.0.0.1:8000/workspace**. Stop with **Ctrl+C**. If the project server is already running, use it instead of starting another. To choose a different available port, run `.\start.cmd -Port 8001` and use the printed URL. Restart the server after changing `.env`.
+
+For automatic stock checks and scheduled local backups, start **one scheduler** in a second terminal at the project root unless one is already running. The web server runs separately.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\backend.ps1" -Action schedule
+```
+
+Keep this terminal open and the computer awake through the backup time. After the next minute tick, run the same command with `-Action check` in another terminal. Confirm that the heartbeat and stock reconciliation both pass. These checks do not confirm a completed backup. Stop the scheduler with **Ctrl+C**.
 
 First-time dependency installation, database setup, and account creation are still required on a new checkout; follow the next section. See the [testing guide](frontend/TESTING.md), [API integration guide](docs/API-GUIDE.md), [release forecasting guide](docs/ML-GUIDE.md), and [final project proposal](docs/FINAL-PROJECT-PROPOSAL.md).
 

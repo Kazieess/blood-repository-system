@@ -2,6 +2,11 @@
 .public-connected h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; }
 .public-connected .recovery-form { max-width: 560px; display: grid; gap: 18px; }
 .public-connected .recovery-form .field { display: grid; gap: 6px; }
+.recovery-form [role="status"]:empty, .recovery-form .form-error:empty { display: none; }
+.recovery-form [role="status"] { color: var(--muted); }
+.recovery-form [aria-invalid="true"] { border-color: var(--red); }
+.recovery-shell a { display: inline-flex; align-items: center; min-height: 44px; }
+.recovery-shell input { font-size: 1rem; }
 .public-connected input { min-width: 0; width: 100%; min-height: 44px; }
 .public-connected button, .public-connected a.button { min-height: 44px; }
 

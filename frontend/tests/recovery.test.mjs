@@ -2,6 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Window } from 'happy-dom';
+test('leaving password recovery clears the form and prevents a delayed submit after navigation', async () => {
+ const browser = new Window({ url: 'http://127.0.0.1:8000/recovery#token=qa-token&email=qa%40example.test' });
+ browser.document.body.innerHTML = '<main id="main" tabindex="-1"></main>';
+ for (const key of ['window','document','location','history','HTMLElement','Element','HTMLInputElement','HTMLFormElement','FormData']) globalThis[key] = key === 'window' ? browser : browser[key];
+ let finish;
+ const calls = [];
+ globalThis.fetch = async path => {
+   calls.push(path);
+   return new Promise(resolve => { finish = resolve; });
+ };
+ try {
+   await import('../src/recovery.js?navigation');
+   const main = browser.document.querySelector('main');
+   main.querySelectorAll('[type="password"]').forEach(input => { input.value = 'QA-Fictional9!'; });
+   main.querySelector('form').requestSubmit();
+   assert.match(main.querySelector('[role="status"]').textContent, /Saving/);
+   browser.dispatchEvent(new browser.Event('pagehide'));
+   assert.equal(main.textContent, '');
+   finish(new Response(null, { status: 204 }));
+   await new Promise(resolve => setImmediate(resolve));
+   assert.deepEqual(calls, ['/sanctum/csrf-cookie']);
+   const event = new browser.Event('pageshow');
+   Object.defineProperty(event, 'persisted', { value: true });
+   browser.dispatchEvent(event);
+   assert.match(main.textContent, /Request another reset link/);
+   assert.equal(main.querySelector('form'), null);
+ } finally { await browser.close(); }
+});
+
 test('recovery explains disabled mail and submits a token without retaining it in the address bar', async () => {
  const browser=new Window({url:'http://127.0.0.1:8000/recovery'});browser.document.write(await readFile(new URL('../recovery.html',import.meta.url),'utf8'));
  for(const key of ['window','document','location','history','HTMLElement','Element','HTMLInputElement','HTMLFormElement','FormData'])globalThis[key]=key==='window'?browser:browser[key];
