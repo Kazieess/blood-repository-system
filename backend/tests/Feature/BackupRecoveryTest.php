@@ -89,6 +89,11 @@ class BackupRecoveryTest extends TestCase
         $artifact = app(BackupStore::class)->artifact($run);
         $this->ownedArtifacts[] = $artifact;
         $bytes = File::get($artifact);
+        $run->update(['bytes' => strlen($bytes) + 1]);
+        $this->postJson('/api/v1/backups/'.$key.'/restore-copy', ['isolated_copy_confirmed' => true])
+            ->assertStatus(500)->assertJsonMissingPath('trace');
+        $this->assertNull($run->fresh()->verified_at);
+        $run->update(['bytes' => strlen($bytes)]);
         $bytes[0] = $bytes[0] === 'A' ? 'B' : 'A';
         File::put($artifact, $bytes);
         $this->postJson('/api/v1/backups', ['reason' => 'Fictional tamper check'], ['Idempotency-Key' => $key])->assertConflict();
@@ -96,6 +101,14 @@ class BackupRecoveryTest extends TestCase
         $this->assertDatabaseHas('backup_runs', ['id' => $key, 'verified_at' => null, 'restore_copy' => null]);
         File::delete($artifact);
         $this->postJson('/api/v1/backups', ['reason' => 'Fictional tamper check'], ['Idempotency-Key' => $key])->assertConflict();
+    }
+
+    public function test_readiness_warns_when_the_scheduled_snapshot_exceeds_capacity(): void
+    {
+        config(['repository.backup_at' => '18:00', 'repository.backup_max_bytes' => 1]);
+        $this->artisan('repository:deployment-check', ['--local' => true])
+            ->expectsOutputToContain('SQLite database fits configured snapshot capacity')
+            ->assertFailed();
     }
 
     public function test_permissions_and_unsupported_adapter_are_explicit(): void

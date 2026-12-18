@@ -17,6 +17,15 @@ test('API client handles non-JSON service failures safely', async () => {
   globalThis.fetch = async () => new Response('<html>Server failed</html>', { status: 503 });
   await assert.rejects(request('/api/v1/donors'), error => error instanceof ApiError && error.status === 503 && !error.message.includes('<html>'));
 });
+test('truncated or empty JSON write responses are uncertain and never retried', async () => {
+  for (const body of ['{"data":', 'null', '[]']) {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response(body, { status: 201 }); };
+    await assert.rejects(request('/api/v1/donors', { method: 'POST', body: {} }), error => error.status === 0);
+    assert.equal(calls, 1);
+  }
+});
+
 test('API timeout stops an unresponsive request without retrying a write', async () => {
   let calls = 0;
   globalThis.fetch = (path, { signal }) => { calls++; return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })); };

@@ -28,6 +28,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
     if (route === '/sanctum/csrf-cookie') { document.cookie = 'XSRF-TOKEN=qa; path=/'; return reply(null, 204); }
     if (!signedIn) return reply({ message: 'Sign in to continue.' }, 401);
     if (route === '/api/v1/me') return reply({ data: user });
+    if (route === '/api/v1/auth/login') return reply({ data: user });
     if (method !== 'GET') writes.push({ route, method, body, key: options.headers['Idempotency-Key'] });
     if (route === '/api/v1/auth/logout') { signedIn = false; return reply(null, 204); }
     if (route === '/api/v1/donors') return reply(collection([donor]));
@@ -135,7 +136,16 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   await go('catalog'); click('[data-op="catalog-new"]'); fill('key', 'qa_measurement'); fill('label', 'Fictional QA measurement'); fill('format', 'number'); fill('reason', 'Fictional catalog definition'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   await go(`clinical/${donorId}?category=laboratory`); click('[data-op="clinical-new"]'); fill('source_reference', 'QA-LAB-SOURCE'); fill('observed_at', '2026-11-01T10:00'); fill('result_qa_measurement', '12.5'); fill('notes', '<img src=x onerror=alert(1)>'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.equal(document.querySelector('img[onerror]'), null); assert.equal(document.querySelector('[data-op="clinical-review"]'), null, 'self-review is not offered');
-  user.id = 12; click('[data-command="account"]'); click('[data-command="refresh-session"]'); await waitFor(() => document.querySelector('[data-op="clinical-review"]'));
+  user.id = 12;
+  click('[data-command="account"]');
+  click('[data-command="refresh-session"]');
+  await waitFor(() => document.querySelector('#server-login'));
+  assert.ok(!document.querySelector('#main').textContent.includes('QA-LAB-SOURCE'));
+  const login = document.querySelector('#server-login');
+  login.elements.namedItem('email').value = 'reviewer@example.test';
+  login.elements.namedItem('password').value = 'fictional-only';
+  login.requestSubmit();
+  await waitFor(() => document.querySelector('[data-op="clinical-review"]'));
   click('[data-op="clinical-review"]'); fill('reason', 'Checked fictional source'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(entries[0].status, 'reviewed');
   click('[data-op="clinical-history"]'); await waitFor(() => document.querySelector('#record-dialog').textContent.includes('Page 1.'));
   click('[data-op="clinical-history"][data-page="2"]'); await waitFor(() => document.querySelector('#record-dialog').textContent.includes('Page 2.'));

@@ -17,9 +17,7 @@ class DonorWriter
         $lookup = fn () => Donor::where('created_by', $actor->id)->where('creation_key', $key)->first();
 
         if ($existing = $lookup()) {
-            abort_if(! hash_equals($existing->creation_hash, $hash), 409, 'The creation key was already used with different input.');
-
-            return [$existing, false];
+            return $this->replay($actor, $existing, $hash);
         }
 
         try {
@@ -37,18 +35,27 @@ class DonorWriter
             });
         } catch (QueryException $exception) {
             if ($existing = $lookup()) {
-                abort_if(! hash_equals($existing->creation_hash, $hash), 409, 'The creation key was already used with different input.');
-
-                return [$existing, false];
+                return $this->replay($actor, $existing, $hash);
             }
 
             throw $exception;
         }
     }
 
+    /** @return array{0: Donor, 1: false} */
+    private function replay(User $actor, Donor $existing, string $hash): array
+    {
+        abort_unless($actor->can('view', $existing), 404);
+        abort_unless(hash_equals($existing->creation_hash, $hash), 409);
+
+        return [$existing, false];
+    }
+
     public function update(User $actor, Donor $donor, array $input, string $requestId): Donor
     {
         return DB::transaction(function () use ($actor, $donor, $input, $requestId): Donor {
+            $donor->assignments()->where('user_id', $actor->id)->where('active', true)->lockForUpdate()->firstOrFail();
+            $donor = Donor::whereKey($donor->id)->lockForUpdate()->firstOrFail();
             $fields = ['name' => $input['name'], 'blood_type' => $input['blood_type'], 'municipality' => $input['municipality']];
             $changed = array_keys(array_filter($fields, fn (string $value, string $key) => $donor->{$key} !== $value, ARRAY_FILTER_USE_BOTH));
             $updated = Donor::whereKey($donor->id)->where('version', $input['version'])->update([

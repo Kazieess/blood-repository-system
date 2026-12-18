@@ -54,6 +54,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::get('/donors', [DonorController::class, 'index'])->name('donors.index');
         Route::post('/donors', [DonorController::class, 'store'])->name('donors.store');
+        Route::post('/donors/match', [DonorController::class, 'matchRegistration'])->name('donors.match');
         Route::get('/donors/{donor}', [DonorController::class, 'show'])->whereUuid('donor')->name('donors.show');
         Route::patch('/donors/{donor}', [DonorController::class, 'update'])->whereUuid('donor')->name('donors.update');
         Route::get('/audit-logs', [AuditController::class, 'index'])->name('audit.index');

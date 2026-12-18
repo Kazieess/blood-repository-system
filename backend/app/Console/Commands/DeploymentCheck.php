@@ -49,6 +49,9 @@ class DeploymentCheck extends Command
         }
         if (config('repository.backup_at') !== null) {
             $checks['Backup schedule uses SQLite and a valid Philippine time'] = RepositoryConfiguration::backupTime() !== null;
+            if (RepositoryConfiguration::backupTime() !== null) {
+                $checks['SQLite database fits configured snapshot capacity'] = $this->snapshotFits();
+            }
         } else {
             $this->line(config('database.default') === 'mysql'
                 ? 'Use a separately verified MySQL backup and restore process. Leave REPOSITORY_BACKUP_AT unset.'
@@ -58,6 +61,19 @@ class DeploymentCheck extends Command
         $this->line('Configuration checks only. Hosting, TLS, MySQL recovery, offsite storage, mail delivery, load and browser acceptance require separate evidence.');
 
         return in_array(false, array_values($checks), true) ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function snapshotFits(): bool
+    {
+        try {
+            $pages = (int) DB::scalar('PRAGMA page_count');
+            $free = (int) DB::scalar('PRAGMA freelist_count');
+            $size = (int) DB::scalar('PRAGMA page_size');
+
+            return $size > 0 && $pages > $free && ($pages - $free) * $size <= (int) config('repository.backup_max_bytes');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function recent(string $key): bool

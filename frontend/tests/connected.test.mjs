@@ -22,6 +22,11 @@ globalThis.fetch = async (path, options = {}) => {
   if (!signedIn) return reply({ message: 'Sign in to continue.' }, 401);
   if (path === '/api/v1/me') return reply({ data: account });
   if (path === '/api/v1/auth/logout') { signedIn = false; return reply(null, 204); }
+  if (path === '/api/v1/donors/match') {
+    const input = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(input).sort(), ['municipality', 'name']);
+    return reply({ possible_match: [...records.values()].some(row => row.name === input.name && row.municipality === input.municipality) });
+  }
   if (url.pathname === '/api/v1/donors' && options.method !== 'POST') {
     if (url.searchParams.get('q') === 'slow') return new Promise(resolve => { lateResolve = () => resolve(reply(collection([]))); });
     if (failList) return reply({ message: 'The service could not complete this request.', request_id: 'TEST-REF' }, 500);
@@ -85,8 +90,9 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.match(document.querySelector('[data-error="name"]').textContent, /two characters/);
   submit('#server-donor', { name: 'Fictional Persisted Donor', municipality: 'Digos City', blood_type: 'O+' });
   assert.equal(document.querySelector('#server-donor').dataset.stage, 'review'); assert.equal(records.size, 0);
+  await tick();
   click('[data-command="back-to-details"]'); assert.equal(document.querySelector('[name="name"]').value, 'Fictional Persisted Donor');
-  submit('#server-donor'); submit('#server-donor'); await waitForPage('Fictional Persisted Donor');
+  submit('#server-donor'); await tick(); submit('#server-donor'); await waitForPage('Fictional Persisted Donor');
   assert.equal(records.size, 1); assert.match(document.querySelector('main').textContent, /Fictional Persisted Donor/);
   assert.match(document.querySelector('main').textContent, /Nov 7, 2026, 2:30 AM PHT/);
   const first = [...records.values()][0];
@@ -111,7 +117,13 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.equal(document.querySelector('[name="name"]').value, 'Unsaved entry');
   click('[data-command="close"]'); click('[data-command="discard"]'); assert.equal(document.querySelector('#record-dialog').open, false);
   click('[data-command="create"]');
+  submit('#server-donor', { name: first.name, municipality: first.municipality, blood_type: 'B+' });
+  await tick();
+  assert.match(document.querySelector('#save-review').textContent, /Possible duplicate/);
+  assert.equal(records.size, 1);
+  click('[data-command="back-to-details"]');
   submit('#server-donor', { name: 'Uncertain Save', municipality: 'Digos City', blood_type: 'B+' });
+  await tick();
   click('[data-command="close"]');
   submit('#server-donor'); await tick();
   assert.equal(records.size, 1, 'discard prompt blocks a reviewed registration');

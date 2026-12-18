@@ -112,7 +112,7 @@ class BackupStore
         abort_unless(DB::connection()->getDriverName() === 'sqlite', 422);
         abort_unless($run->status === 'completed', 409);
         $artifact = $this->artifact($run);
-        if (! File::exists($artifact) || File::size($artifact) > config('repository.backup_max_bytes') * 3) {
+        if (! is_file($artifact) || File::size($artifact) !== (int) $run->bytes || File::size($artifact) > config('repository.backup_max_bytes') * 3) {
             throw new RuntimeException('Backup artifact is missing or exceeds the configured capacity.');
         }
         $encrypted = File::get($artifact);
@@ -142,6 +142,9 @@ class BackupStore
                 }
             } finally {
                 fclose($handle);
+            }
+            if (! hash_equals(hash('sha256', $bytes), hash_file('sha256', $target))) {
+                throw new RuntimeException('Recovered database content does not match the snapshot.');
             }
             if ($this->inspect($target) !== $envelope['manifest']) {
                 throw new RuntimeException('Recovered record counts do not match the snapshot.');

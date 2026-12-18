@@ -132,7 +132,7 @@ class InventoryController extends Controller
             && ($unit->expires_at->lessThanOrEqualTo(now())
                 || ! $unit->donation_id
                 || ($unit->status === 'available' && ! $unit->verified_at)
-                || ! $unit->donation()->where('status', 'completed')->exists())) {
+                || $unit->donation?->status !== 'completed')) {
             return array_values(array_diff($actions, ['verify', 'release']));
         }
 
@@ -144,11 +144,11 @@ class InventoryController extends Controller
         $this->permit($request, 'write');
         $input = $request->validate(['version' => ['required', 'integer', 'min:1'], 'action' => ['required', Rule::in(['verify', 'quarantine', 'spoil', 'release', 'discard'])], 'reason' => ['required', 'string', 'min:3', 'max:500'], 'verification_confirmed' => ['required_if:action,verify', 'accepted_if:action,verify']]);
         DB::transaction(function () use ($request, $unit, $input, $evaluator): void {
-            $record = BloodUnit::findOrFail($unit);
-            if ($record->donation_id) {
-                Donation::whereKey($record->donation_id)->lockForUpdate()->firstOrFail();
-            }
+            $sourceId = BloodUnit::findOrFail($unit)->donation_id;
+            $source = $sourceId ? Donation::whereKey($sourceId)->lockForUpdate()->firstOrFail() : null;
             $record = BloodUnit::whereKey($unit)->lockForUpdate()->firstOrFail();
+            abort_if($record->donation_id !== $sourceId || $record->version !== (int) $input['version'], 409);
+            $record->setRelation('donation', $source);
             abort_unless(in_array($input['action'], $this->allowedActions($record), true), 409, 'This transition is not available. Refresh the unit and check its source, verification and expiry.');
             $status = ['verify' => 'available', 'quarantine' => 'quarantined', 'spoil' => 'spoiled', 'release' => 'released', 'discard' => 'discarded'][$input['action']];
             $changes = ['status' => $status, 'version' => DB::raw('version + 1'), 'updated_at' => now()];

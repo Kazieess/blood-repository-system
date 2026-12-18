@@ -122,7 +122,7 @@ async function render(focus = true) {
     if (current.section === 'login' || current.section === 'access') { navigate('overview'); return; }
     if (current.section === 'overview') {
       const [donors, activity] = await Promise.all([
-        allowed('donors.read') ? api.donors(new URLSearchParams({ per_page: '5' }), loadController.signal) : null,
+        allowed('donors.read') ? api.donors(new URLSearchParams({ overview: '1' }), loadController.signal) : null,
         allowed('audit.read') ? api.audit(new URLSearchParams({ per_page: '5' }), loadController.signal) : null,
       ]);
       if (requestId !== generation) return;
@@ -177,6 +177,26 @@ function closeRequested() {
   }
   dialog.close();
 }
+let checkingSession = false;
+async function verifyReturningSession() {
+  if (!user || document.hidden || checkingSession || navigator.onLine === false) return;
+  const version = sessionVersion;
+  checkingSession = true;
+  try {
+    const result = await api.me();
+    if (version !== sessionVersion) return;
+    if (result?.data?.id !== user.id) clearSession('Your account changed. Sign in again to continue.');
+  } catch (error) {
+    if (version !== sessionVersion) return;
+    if ([401, 419].includes(error.status)) clearSession('Your session ended. Sign in again to continue.');
+    else toast('Could not verify the session. Check your connection before saving.');
+  } finally {
+    checkingSession = false;
+  }
+}
+document.addEventListener('visibilitychange', verifyReturningSession);
+window.addEventListener('online', verifyReturningSession);
+
 async function refreshSession() {
   const version = sessionVersion;
   const requestId = generation;
@@ -184,6 +204,7 @@ async function refreshSession() {
   try {
     const result = await api.me();
     if (version !== sessionVersion || requestId !== generation || (dialog.open && !accountDialog?.isConnected)) return;
+    if (result?.data?.id !== user.id) { clearSession('Your account changed. Sign in again to continue.'); return; }
     user = result.data; dialog.close(); await render();
     if (version === sessionVersion) toast('Your account access has been refreshed.');
   } catch (error) {
@@ -284,16 +305,49 @@ function handleDonorError(error, form) {
     form.querySelector('.form-error').textContent = errorText(error);
   }
 }
+async function checkRegistration(form, values) {
+  const button = form.querySelector('[type="submit"]');
+  const notice = document.createElement('p');
+  notice.className = 'notice';
+  notice.setAttribute('role', 'status');
+  notice.textContent = 'Checking assigned records for a possible match…';
+  form.querySelector('#save-review').prepend(notice);
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try {
+    const result = await api.matchDonor(values);
+    if (!notice.isConnected) return;
+    if (typeof result?.possible_match !== 'boolean') throw new ApiError('Check unavailable.', 0);
+    if (result.possible_match) {
+      notice.textContent = 'Possible duplicate. An assigned record has the same name and municipality. Check the registry before registering another person.';
+      button.textContent = 'Register separate donor';
+    } else notice.remove();
+  } catch (error) {
+    if (!notice.isConnected) return;
+    if ([401, 403, 404, 419].includes(error.status)) handleDonorError(error, form);
+    else notice.textContent = 'Could not check for duplicates. Search the registry before registering another donor.';
+  } finally {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
 async function submitDonor(form) {
   if (busy(form) || form.dataset.stage === 'conflict' || !form.querySelector('#discard-panel').hidden) return;
   editor.resetErrors(form); const values = editor.formValues(form); const errors = editor.validateFields(form, values);
   if (Object.keys(errors).length) { editor.showDetails(form); editor.showFieldErrors(form, errors); return; }
-  if (form.dataset.stage === 'details') { editor.showReview(form, values, editingDonor); return; }
+  if (form.dataset.stage === 'details') {
+    editor.showReview(form, values, editingDonor);
+    if (!editingDonor) await checkRegistration(form, values);
+    return;
+  }
+  const confirmLabel = form.querySelector('[type="submit"]').textContent;
   const button = form.querySelector('[type="submit"]'); button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'Saving…';
   try {
     form.querySelector('.workspace-form-status').textContent = 'Saving donor record…';
     const result = form.dataset.id ? await api.updateDonor(form.dataset.id, values) : await api.createDonor(values, pendingKey);
     if (!form.isConnected) return;
+    if (!result?.data?.id) throw new ApiError('The server did not confirm a donor reference.', 0);
     resetEditor(); dialog.close(); navigate(`donors/${encodeURIComponent(result.data.id)}`); toast('Saved to the database.');
   } catch (error) {
     if (!form.isConnected) return;
@@ -308,7 +362,7 @@ async function submitDonor(form) {
     form.querySelector('.workspace-form-status').textContent = '';
     button.disabled = false;
     button.removeAttribute('aria-busy');
-    if (form.dataset.stage === 'review') button.textContent = form.dataset.id ? 'Save correction' : 'Register donor';
+    if (form.dataset.stage === 'review') button.textContent = confirmLabel;
   }
 }
 // The review and confirmation stages share a button. A double-click must stop at review.
@@ -378,7 +432,9 @@ dialog.addEventListener('close', () => {
   resetEditor(); dialog.innerHTML = ''; if (lastTrigger?.isConnected) lastTrigger.focus(); lastTrigger = null;
   if (user && location.hash !== renderedHash) render();
 });
-window.addEventListener('hashchange', () => { if (!dialog.open) render(); });
+window.addEventListener('hashchange', () => {
+  if (!dialog.open && location.hash !== renderedHash) render();
+});
 window.addEventListener('beforeunload', event => { if (isDirty() || busy(dialog)) { event.preventDefault(); event.returnValue = ''; } });
 function networkStatus() {
   const region = document.querySelector('#connection-notice'); region.hidden = navigator.onLine !== false;
