@@ -275,11 +275,11 @@ class FoundationTest extends TestCase
 
     public function test_frontend_entries_and_relocated_assets_are_served_without_exposing_server_files(): void
     {
-        $workspace = $this->get('/workspace')->assertOk();
-        $home = $this->get('/')->assertOk();
-        $this->assertStringContainsString('src/connected.js', file_get_contents($workspace->baseResponse->getFile()->getPathname()));
-        $this->assertStringContainsString('css/styles.css', file_get_contents($home->baseResponse->getFile()->getPathname()));
-        $this->assertStringContainsString('css/public-connected.css', file_get_contents($home->baseResponse->getFile()->getPathname()));
+        $workspace = file_get_contents($this->servedFilePath('/workspace'));
+        $home = file_get_contents($this->servedFilePath('/'));
+        $this->assertStringContainsString('src/connected.js', $workspace);
+        $this->assertStringContainsString('css/styles.css', $home);
+        $this->assertStringContainsString('css/public-connected.css', $home);
         $this->get('/css/styles.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=utf-8');
         $this->get('/src/connected.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
         $this->get('/assets/images/Logo%20-%20Primary.png')->assertOk();

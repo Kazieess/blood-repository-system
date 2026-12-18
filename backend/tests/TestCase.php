@@ -4,9 +4,20 @@ namespace Tests;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function servedFilePath(string $uri): string
+    {
+        $response = $this->get($uri)->assertOk()->baseResponse;
+        if (! $response instanceof BinaryFileResponse) {
+            $this->fail('Expected a file response for the frontend route.');
+        }
+
+        return $response->getFile()->getPathname();
+    }
+
     public function createApplication(): Application
     {
         $app = parent::createApplication();

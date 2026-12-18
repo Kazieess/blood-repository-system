@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +22,13 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
-        $request->session()->put('account_session_version', (int) Auth::user()->session_version);
+        $user = Auth::guard('web')->user();
+        if (! $user instanceof User) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            abort(401);
+        }
+        $request->session()->put('account_session_version', (int) $user->session_version);
 
         try {
             AuditLog::create([
@@ -35,7 +42,7 @@ class AuthController extends Controller
             throw $exception;
         }
 
-        return new UserResource(Auth::user()->load('role'));
+        return new UserResource($user->load('role'));
     }
 
     public function logout(Request $request): Response

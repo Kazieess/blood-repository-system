@@ -116,7 +116,8 @@ class BackupRecoveryTest extends TestCase
         $this->signIn($this->staff('Red Cross Administrator'));
         $this->getJson('/api/v1/backups')->assertForbidden();
         $this->postJson('/api/v1/backups', ['reason' => 'Fictional scope test'], ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
-        $this->signIn($this->staff('System Administrator'));
+        $admin = $this->staff('System Administrator');
+        $this->signIn($admin->load('role'));
         $this->getJson('/api/v1/donors')->assertForbidden();
         $this->postJson('/api/v1/backups', ['reason' => 'Missing retry reference'])->assertUnprocessable();
         $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('supported', true)->assertJsonPath('schedule_pht', null);
@@ -124,7 +125,6 @@ class BackupRecoveryTest extends TestCase
         $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('schedule_pht', null);
         config(['repository.backup_at' => '23:59']);
         $this->getJson('/api/v1/backups')->assertOk()->assertJsonPath('schedule_pht', '23:59');
-        $admin = auth('web')->user()->load('role');
         config(['database.default' => 'mysql']);
         try {
             $this->postJson('/api/v1/backups', ['reason' => 'Unsupported adapter test'], ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
