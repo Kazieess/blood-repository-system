@@ -103,6 +103,23 @@ class FoundationTest extends TestCase
         $this->postJson('/api/v1/donors', $this->input(['name' => 'Different Input']), ['Idempotency-Key' => $key])->assertConflict();
     }
 
+    public function test_registration_checks_and_retries_respect_current_assignments(): void
+    {
+        $actor = $this->staff();
+        $this->actingAs($actor, 'web');
+        $headers = ['Idempotency-Key' => (string) Str::uuid()];
+        $id = $this->postJson('/api/v1/donors', $this->input(), $headers)->assertCreated()->json('data.id');
+        $fields = ['name' => 'fictional donor', 'municipality' => 'Digos City'];
+        $this->postJson('/api/v1/donors/match', $fields)->assertExactJson(['possible_match' => true]);
+        $this->postJson('/api/v1/donors/match', [...$fields, 'municipality' => 'Other'])->assertExactJson(['possible_match' => false]);
+        Donor::findOrFail($id)->assignments()->update(['active' => false]);
+        $this->postJson('/api/v1/donors/match', $fields)->assertExactJson(['possible_match' => false]);
+        $this->postJson('/api/v1/donors', $this->input(), $headers)->assertNotFound()->assertJsonMissingPath('data');
+        $this->assertDatabaseCount('donors', 1);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->staff('Report Viewer'), 'web')->postJson('/api/v1/donors/match', $fields)->assertForbidden();
+    }
+
     public function test_registration_rejects_missing_keys_invalid_fields_and_server_field_injection(): void
     {
         $this->actingAs($this->staff(), 'web');
@@ -130,6 +147,26 @@ class FoundationTest extends TestCase
             $this->app['auth']->forgetGuards();
             $this->actingAs($this->staff($role), 'web')->getJson('/api/v1/donors')->assertForbidden();
             $this->postJson('/api/v1/donors', $this->input(), ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        }
+    }
+
+    public function test_overview_returns_only_five_assigned_summaries_with_batched_counts(): void
+    {
+        $user = $this->staff();
+        Donor::factory()->count(6)->create(['created_by' => $user->id, 'updated_by' => $user->id]);
+        Donor::factory()->create(['created_by' => $this->staff()->id]);
+        $this->actingAs($user, 'web');
+        DB::enableQueryLog();
+        try {
+            $this->getJson('/api/v1/donors?overview=1')->assertOk()
+                ->assertJsonPath('meta.total', 6)->assertJsonCount(5, 'data')
+                ->assertJsonPath('data.0.donation_count', 0)
+                ->assertJsonMissingPath('data.0.clinical_permissions')->assertJsonMissingPath('data.0.creation_key');
+            $reads = collect(DB::getQueryLog())->pluck('query');
+            $this->assertCount(2, $reads->filter(fn ($sql) => str_contains($sql, 'donor_assignments')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
         }
     }
 

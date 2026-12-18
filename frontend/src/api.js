@@ -45,10 +45,13 @@ export async function request(path, { method = 'GET', body, signal, headers: ext
       try { payload = await response.json(); }
       catch (error) {
         if (controller.signal.aborted) throw error;
-        throw new ApiError('The server returned an unexpected response.', response.status, {}, response.headers.get('X-Request-ID'));
+        throw new ApiError('The server returned an unexpected response.', writes && response.ok ? 0 : response.status, {}, response.headers.get('X-Request-ID'));
       }
     }
     if (!response.ok) throw new ApiError(payload?.message ?? 'The request could not be completed.', response.status, payload?.errors ?? {}, payload?.request_id ?? response.headers.get('X-Request-ID'));
+    if (writes && response.status !== 204 && (!payload || typeof payload !== 'object' || Array.isArray(payload))) {
+      throw new ApiError('The server returned an unexpected response.', 0, {}, response.headers.get('X-Request-ID'));
+    }
     return payload;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -66,6 +69,7 @@ export const api = {
   logout: () => request('/api/v1/auth/logout', { method: 'POST' }),
   donors: (params = new URLSearchParams(), signal) => request(`/api/v1/donors?${params}`, { signal }),
   donor: (id, signal) => request(`/api/v1/donors/${encodeURIComponent(id)}`, { signal }),
+  matchDonor: ({ name, municipality }) => request('/api/v1/donors/match', { method: 'POST', body: { name, municipality } }),
   createDonor: (body, key) => request('/api/v1/donors', { method: 'POST', body, headers: { 'Idempotency-Key': key } }),
   updateDonor: (id, body) => request(`/api/v1/donors/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   audit: (params = new URLSearchParams(), signal) => request(`/api/v1/audit-logs?${params}`, { signal }),

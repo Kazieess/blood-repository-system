@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\BloodUnit;
 use App\Models\Donation;
 use App\Models\Donor;
+use App\Models\DonorAssignment;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,7 @@ class DonationController extends Controller
         }
         try {
             $record = DB::transaction(function () use ($request, $donor, $input, $key, $hash): Donation {
+                $this->lockAssignment($request, $donor);
                 $record = Donation::create([...$input, 'donor_id' => $donor, 'status' => 'completed', 'version' => 1, 'created_by' => $request->user()->id, 'creation_key' => $key, 'creation_hash' => $hash]);
                 AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'donation.created', 'subject_id' => $record->id, 'changed_fields' => array_keys($input), 'request_id' => $request->attributes->get('request_id')]);
 
@@ -69,15 +71,21 @@ class DonationController extends Controller
         return response()->json(['data' => $record], 201);
     }
 
+    private function lockAssignment(Request $request, string $donor): void
+    {
+        DonorAssignment::where('donor_id', $donor)
+            ->where('user_id', $request->user()->id)->where('active', true)->lockForUpdate()->firstOrFail();
+    }
+
     public function update(Request $request, string $donor, string $donation): JsonResponse
     {
         $this->donor($request, $donor);
         abort_unless($request->user()->hasPermission('donors.update'), 403);
-        $record = Donation::where('donor_id', $donor)->findOrFail($donation);
         $input = $request->validate(['donated_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()], 'location' => ['required', 'string', 'min:2', 'max:100'], 'status' => ['required', Rule::in(['completed', 'voided'])], 'version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
-        abort_if($record->status === 'voided' && $input['status'] !== 'voided', 409, 'A voided event cannot be counted again.');
-        DB::transaction(function () use ($request, $record, $input): void {
-            $record = Donation::whereKey($record->id)->lockForUpdate()->firstOrFail();
+        DB::transaction(function () use ($request, $donor, $donation, $input): void {
+            $this->lockAssignment($request, $donor);
+            $record = Donation::where('donor_id', $donor)->lockForUpdate()->findOrFail($donation);
+            abort_if($record->status === 'voided' && $input['status'] !== 'voided', 409, 'A voided event cannot be counted again.');
             if ($input['status'] === 'voided' || $input['donated_on'] !== $record->donated_on) {
                 abort_if(BloodUnit::where('donation_id', $record->id)->exists(), 409, 'Linked stock prevents voiding or changing the collection date.');
             }
@@ -87,6 +95,6 @@ class DonationController extends Controller
             AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'donation.corrected', 'subject_id' => $record->id, 'reason' => $input['reason'], 'changed_fields' => array_keys($fields), 'request_id' => $request->attributes->get('request_id')]);
         });
 
-        return response()->json(['data' => $record->fresh()]);
+        return response()->json(['data' => Donation::where('donor_id', $donor)->findOrFail($donation)]);
     }
 }

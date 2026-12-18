@@ -138,6 +138,33 @@ test('workspace clears private state across tabs, late refreshes and history res
   } finally { await browser.close(); }
 });
 
+test('returning to a visible workspace rechecks the session and clears expired dialogs', async () => {
+  const browser = setup();
+  const { document } = browser;
+  document.write((await readFile(new URL('../connected.html', import.meta.url), 'utf8')).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]+>/g, ''));
+  let calls = 0;
+  globalThis.fetch = async path => {
+    assert.equal(path, '/api/v1/me');
+    if (++calls === 1) return reply({ data: { id: 2, name: 'QA reader', permissions: [] } });
+    return new Response('{}', { status: 401 });
+  };
+  try {
+    await import('../src/workspace.js?visible-session');
+    document.querySelector('[data-command="account"]').click();
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new browser.Event('visibilitychange'));
+    assert.equal(calls, 1);
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new browser.Event('visibilitychange'));
+    document.dispatchEvent(new browser.Event('visibilitychange'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls, 2);
+    assert.ok(document.querySelector('#server-login'));
+    assert.equal(document.querySelector('#record-dialog').innerHTML, '');
+    assert.ok(!document.body.textContent.includes('QA reader'));
+  } finally { browser.dispatchEvent(new browser.Event('pagehide')); await browser.close(); }
+});
+
 test('donation and source-link pages start their independent reads together', async () => {
   for (const section of ['donations', 'trace']) {
     const browser = setup(); const pending = [];

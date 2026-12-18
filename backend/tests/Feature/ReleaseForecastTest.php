@@ -64,6 +64,17 @@ class ReleaseForecastTest extends TestCase
             $this->assertStringNotContainsString('Private test reason', $response->getContent());
             $this->assertStringNotContainsString('API-PRIVATE-', $response->getContent());
 
+            $path = storage_path('app/private/forecasts/releases.json');
+            $original = File::get($path);
+            foreach (['history.1.date' => $response->json('data.history.0.date'), 'forecast.0.units' => '1.45',
+                'evaluation.selected_method' => 'baseline'] as $field => $value) {
+                $artifact = json_decode($original, true, flags: JSON_THROW_ON_ERROR);
+                data_set($artifact, $field, $value);
+                File::put($path, json_encode($artifact, JSON_THROW_ON_ERROR));
+                $this->getJson('/api/v1/forecasts/releases')->assertOk()
+                    ->assertJsonPath('data.status', 'unavailable')->assertJsonMissingPath('data.forecast');
+            }
+            File::put($path, $original);
             $this->travelTo($today->addDay()->utc());
             $this->getJson('/api/v1/forecasts/releases')->assertOk()->assertJsonPath('data.status', 'stale')->assertJsonMissingPath('data.forecast');
         } finally {

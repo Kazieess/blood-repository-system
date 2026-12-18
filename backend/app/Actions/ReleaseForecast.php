@@ -134,7 +134,22 @@ class ReleaseForecast
             || $data['evaluation']['validation_to'] !== $end->toDateString()) {
             return $this->state('stale', 'The saved forecast does not match the current verified coverage.');
         }
+        foreach ($data['history'] as $index => $row) {
+            if (! is_int($row['units']) || $row['date'] !== $end->subDays(27 - $index)->toDateString()) {
+                return $this->state('unavailable', 'The saved release history could not be verified.');
+            }
+        }
+        $metrics = $data['evaluation'];
+        $selected = $metrics['selected_method'];
+        if (! is_numeric($metrics['model_mae']) || ! is_numeric($metrics['baseline_mae'])
+            || ($selected === 'ridge' && $metrics['model_mae'] > $metrics['baseline_mae'])
+            || ($selected === 'baseline' && $metrics['baseline_mae'] > $metrics['model_mae'])) {
+            return $this->state('unavailable', 'The forecast comparison could not be verified.');
+        }
         foreach (array_values($data['forecast']) as $index => $row) {
+            if (! is_int($row['units']) && ! is_float($row['units'])) {
+                return $this->state('unavailable', 'The saved forecast could not be verified.');
+            }
             if ($row['date'] !== $today->addDays($index)->toDateString()) {
                 return $this->state('stale', 'Regenerate the forecast for the current seven-day period.');
             }

@@ -16,13 +16,14 @@ use Illuminate\Validation\Rule;
 
 class DonorController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
         Gate::authorize('viewAny', Donor::class);
         $input = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'blood_type' => ['nullable', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])],
             'per_page' => ['nullable', 'integer', 'between:1,50'],
+            'overview' => ['sometimes', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $query = Donor::visibleTo($request->user());
@@ -40,7 +41,20 @@ class DonorController extends Controller
             $query->where('blood_type', $input['blood_type']);
         }
 
-        return DonorResource::collection($query->withCount(['donations as completed_donation_count' => fn ($q) => $q->where('status', 'completed')])->with(['assignments' => fn ($q) => $q->where('user_id', $request->user()->id)->where('active', true)])->orderByDesc('created_at')->orderBy('id')->paginate($input['per_page'] ?? 10)->withQueryString());
+        $query->orderByDesc('created_at')->orderBy('id');
+        $completed = fn ($q) => $q->where('status', 'completed');
+        if ($request->boolean('overview')) {
+            $page = $query->select(['id', 'name', 'municipality', 'blood_type', 'record_status', 'created_at'])
+                ->withCount(['donations as donation_count' => $completed])->paginate(5);
+
+            return response()->json(['data' => $page->items(), 'meta' => ['total' => $page->total()]]);
+        }
+
+        $query->withCount(['donations as completed_donation_count' => $completed])
+            ->with(['assignments' => fn ($q) => $q->select(['donor_id', 'user_id', 'active', 'clinical_permissions'])
+                ->where('user_id', $request->user()->id)->where('active', true)]);
+
+        return DonorResource::collection($query->paginate($input['per_page'] ?? 10)->withQueryString());
     }
 
     public function show(Request $request, string $donor): DonorResource
@@ -53,6 +67,22 @@ class DonorController extends Controller
         Gate::authorize('view', $record);
 
         return new DonorResource($record);
+    }
+
+    public function matchRegistration(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Donor::class);
+        Gate::authorize('viewAny', Donor::class);
+        $fields = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'municipality' => ['required', 'string', 'min:2', 'max:100'],
+        ]);
+        $possibleMatch = Donor::visibleTo($request->user())
+            ->whereRaw('LOWER(name) = LOWER(?)', [$fields['name']])
+            ->whereRaw('LOWER(municipality) = LOWER(?)', [$fields['municipality']])
+            ->exists();
+
+        return response()->json(['possible_match' => $possibleMatch])->header('Cache-Control', 'no-store');
     }
 
     public function store(StoreDonorRequest $request, DonorWriter $writer): JsonResponse

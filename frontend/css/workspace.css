@@ -78,7 +78,10 @@
 .connected-workspace .workspace-form-steps li > span { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: var(--soft); border: 1px solid var(--border); border-radius: var(--radius-full); }
 .connected-workspace .workspace-form-steps [aria-current] { color: var(--red); font-weight: 600; }
 .connected-workspace .workspace-form-steps [aria-current] > span { background: var(--rose); border-color: #d5a3a7; }
-@media (max-width: 22rem) {
+@media (max-width: 30rem) {
+  .connected-workspace #record-dialog :is(input, select, textarea) { font-size: 1rem; }
+  .connected-workspace #record-dialog .dialog-actions { flex-wrap: wrap; gap: 8px; }
+  .connected-workspace #record-dialog .dialog-actions .button { flex: 1 1 9rem; min-height: 44px; }
   .connected-workspace #record-dialog:has(#server-donor, .operation-form) { padding: 12px; width: calc(100% - 16px); }
   #record-dialog, .connected-workspace main { overflow-wrap: anywhere; }
   #record-dialog .dialog-heading { flex-wrap: wrap-reverse; gap: 8px; }

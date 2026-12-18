@@ -27,7 +27,7 @@ Paths below are relative to `/api/v1`. See [registered routes](../backend/routes
 | Public | GET `/health`, `/public/availability`, `/auth/recovery` |
 | Account access | POST `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/forgot-password`, `/auth/reset-password`. GET `/me` |
 | Staff | GET/POST `/staff`, PATCH `/staff/{staff}` |
-| Donors | GET/POST `/donors`, GET/PATCH `/donors/{donor}` |
+| Donors | GET/POST `/donors`, POST `/donors/match`, GET/PATCH `/donors/{donor}` |
 | Assignments | GET `/assignments`, GET/PUT `/assignments/{donor}` |
 | Donations and links | GET/POST `/donors/{donor}/donations`, PATCH `/donors/{donor}/donations/{donation}`, GET `/donors/{donor}/units`, POST `/inventory/{unit}/source` |
 | Inventory | GET/POST `/inventory`, GET `/inventory/{unit}`, POST `/inventory/{unit}/transitions` |
@@ -80,6 +80,14 @@ Display the safe message and `X-Request-ID` when available. Avoid logging creden
 `stale` and `unavailable` also return a status and message without predictions. A `ready` result includes `scope` (blood type, component, location), `generated_at`, `cutoff_date`, coverage start, model name/version, evaluation dates, both MAEs, selected method, 28 observed daily counts in `history`, and seven `forecast` values. Each daily row includes `date` and `units`. The [forecast guide](ML-GUIDE.md) explains verified data preparation and the offline training command.
 
 The repository uses its own application API. Training and forecasts need no external service or API key. Password reset delivery and any SMS provider configuration remain separate from this integration.
+
+## Registration and overview
+
+Before confirming a new registration, the workspace posts only `name` and `municipality` to `/api/v1/donors/match` with session and CSRF protection. This read-only check returns a `possible_match` boolean for active assignments. It compares both fields using database lowercase matching. Spelling, spacing, accents and database collation can affect results. A match prompts staff review. A negative result cannot establish a unique identity. No records are merged or blocked automatically.
+
+If a registration response is interrupted, retry the unchanged entry with its original key. A revoked assignment prevents a retry from returning the donor. Check access before starting a new registration.
+
+The dashboard uses `GET /api/v1/donors?overview=1` for up to five recent summaries, completed donation counts and `meta.total` within the same assignment scope. Use ordinary registry and detail requests for full pagination and permissions.
 
 ## Publication history and withdrawal
 
