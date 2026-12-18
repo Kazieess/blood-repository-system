@@ -71,6 +71,12 @@ test('authenticated workspace renders its initial page without a CSRF round trip
     assert.ok(picker.querySelector('option[value="donors"]'));
     assert.equal(picker.querySelector('option[value="staff"]'), null);
     assert.match(browser.document.querySelector('main').textContent, /Workspace overview/);
+    const scrolled = new Promise(resolve => { browser.scrollTo = resolve; });
+    picker.value = 'donors';
+    picker.dispatchEvent(new browser.Event('change'));
+    const scroll = await scrolled;
+    assert.equal(browser.document.activeElement, browser.document.querySelector('main'));
+    assert.equal(scroll?.top, 0);
     assert.equal(browser.document.querySelector('main').hasAttribute('aria-busy'), false);
   } finally { browser.dispatchEvent(new browser.Event('pagehide')); await browser.close(); }
 });

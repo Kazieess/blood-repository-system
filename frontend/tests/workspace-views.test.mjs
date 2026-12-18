@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { overview, registry, profile, auditDetails, timestamp, pager } from '../src/workspace-ui.js';
+import { overview, registry, profile, auditRows, auditDetails, timestamp, pager } from '../src/workspace-ui.js';
+
+test('audit inspection is available in both desktop rows and narrow cards', () => {
+  const html = auditRows([{ id: 7, actor: '<staff>', action: 'auth.login', created_at: '2026-12-01T00:00:00Z' }]);
+  assert.match(html, /class="ops-desktop".*<table>/);
+  assert.match(html, /class="ops-cards".*Staff member.*&lt;staff&gt;.*Time \(PHT\).*Inspect/);
+  assert.equal(html.match(/data-command="audit-details" data-id="7"/g).length, 2);
+  assert.doesNotMatch(html, /<staff>/);
+});
 
 test('recent donor statistics stay scoped to visible records and missing counts stay unknown', () => {
   const staff = { permissions: ['donors.read'] };

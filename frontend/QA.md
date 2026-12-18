@@ -1,5 +1,17 @@
 # Frontend verification
 
+## Browser check and manual retest (18 December 2026)
+
+Headless Chrome used disposable staff accounts with a separate SQLite database. The role menus exposed 31 section visits across five accounts. The check covered those visits plus home, availability, recovery and sign-in at 360, 768 and 1440 CSS pixels. After the fixes, the check found no page-wide horizontal overflow or buttons, inputs or links extending past the right edge. Automated axe checks on the first visit to each distinct section at 360 and 1440 found no violations for the selected WCAG 2 A, AA and 2.1 AA tags. This sample leaves physical devices, screen readers, other browsers and complete accessibility review outstanding.
+
+Repeat these checks with fictional accounts in an isolated environment. The single-account practice launcher alone cannot exercise every role.
+
+- [ ] At phone width, sign in and confirm the account controls and any stock alert are visible above the overview. Change sections using the bottom picker.
+- [ ] As Red Cross Administrator and System Administrator, open Audit trail. Use Inspect on a card, then press Escape. At desktop width verify the same action in the table.
+- [ ] As Red Cross Personnel, Barangay Health Coordinator and Report Viewer, open `/workspace#/audit` directly. Verify restricted access and no activity buttons.
+- [ ] For each role with donor access, open Donor registry. Check the full search hint, open Register donor and dismiss the unchanged form with Escape.
+- [ ] Sign out for each role and verify the sign-in form returns.
+
 The connected public portal and authenticated workspace are the current testing targets. Use [the local testing guide](TESTING.md) and [the chapter acceptance worksheet](../docs/PILOT-ACCEPTANCE.md). The worksheet records the December technical rehearsal and outstanding chapter review.
 
 ## Historical connected improvement checks (18 November 2026)

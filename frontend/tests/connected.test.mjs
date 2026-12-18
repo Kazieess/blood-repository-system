@@ -120,9 +120,9 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   loseCreateReply = true; submit('#server-donor'); await tick();
   assert.equal(records.size, 2); assert.match(document.querySelector('.form-error').textContent, /could not be confirmed/);
   submit('#server-donor'); await waitForPage('Uncertain Save'); assert.equal(records.size, 2); assert.equal(creations.size, 2);
-  await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await waitForPage('1 matching records');
+  await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await waitForPage('1 matching record');
   assert.match(browser.location.hash, /blood_type=B%2B/); assert.equal(document.querySelector('[name="q"]').value, 'Uncertain');
-  assert.match(document.querySelector('main').textContent, /1 matching records/);
+  assert.match(document.querySelector('main').textContent, /1 matching record/);
   const filtered = browser.location.hash;
   await go(document.querySelector('main a.person').getAttribute('href').slice(2));
   await waitForPage('Donor information');
