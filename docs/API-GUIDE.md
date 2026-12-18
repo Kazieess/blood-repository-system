@@ -81,6 +81,12 @@ Display the safe message and `X-Request-ID` when available. Avoid logging creden
 
 The repository uses its own application API. Training and forecasts need no external service or API key. Password reset delivery and any SMS provider configuration remain separate from this integration.
 
+## Publication history and withdrawal
+
+Authenticated publishers can call `GET /api/v1/publications` to see up to ten updates, newest first. Use the server's `checked_at` and per-row `state` when displaying history. Only the latest update can be `available` or `stale`. Older updates are `superseded` unless already `withdrawn`. A stale or withdrawn latest update keeps all older counts and contacts hidden.
+
+If another update replaces the selected publication while a withdrawal form is open, the withdrawal returns HTTP 409. Refresh history and review the latest publication before deciding whether to withdraw it. Never retry against another ID automatically. Repeating a completed withdrawal on the same ID is safe.
+
 ## Public facility contact
 
 Staff with `availability.publish` can include optional `public_phone` and `public_hours` fields when reviewing and confirming a publication. Use a facility line approved for public display and give hours in Philippine time. The public availability response includes `facility_contact` with the approved label, phone and hours, or null. Contacts expire with the publication, including when stock changes or staff withdraw it. Existing publications work without contact details. Apply the new migration before publishing.

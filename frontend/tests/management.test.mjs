@@ -17,8 +17,8 @@ test('connected management reviews publications and accounts without exposing pa
   if(route==='/api/v1/me')return reply({data:user});
   if(method!=='GET')writes.push({route,body,key:options.headers['Idempotency-Key']});
   if(route==='/api/v1/staff'){if(method==='POST'){users.push({...body,id:2,version:1,active:true});return reply({data:users[0]},201)}return reply({...collection(users),roles:['Red Cross Personnel','System Administrator']})}
-  if(route==='/api/v1/publications'){if(method==='POST'){publications.push({id:'snapshot',payload:[],published_at:new Date().toISOString(),valid_until:new Date(Date.now()+60000).toISOString()});return reply({data:publications[0]},201)}return reply({data:publications,locations:['QA Store']})}
-  if(route.endsWith('/withdraw')){publications[0].withdrawn_at=new Date().toISOString();return reply({message:'Withdrawn'})}
+  if(route==='/api/v1/publications'){if(method==='POST'){publications.push({id:'snapshot',state:'available',payload:[],published_at:new Date().toISOString(),valid_until:new Date(Date.now()+60000).toISOString()});return reply({data:publications[0]},201)}return reply({data:publications,locations:['QA Store']})}
+  if(route.endsWith('/withdraw')){publications[0].state='withdrawn';publications[0].withdrawn_at=new Date().toISOString();return reply({message:'Withdrawn'})}
   if(route==='/api/v1/reports/inventory')return reply({...collection([{blood_type:'O+',component:'QA Component',location:'QA Store',stock_state:'available',units:3}]),scope:'Inventory aggregates',generated_at:new Date().toISOString()});
   throw new Error('Unexpected fixture request '+route);
  };

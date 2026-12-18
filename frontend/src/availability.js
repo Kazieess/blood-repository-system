@@ -38,7 +38,18 @@ async function refresh() {
   }
 }
 main.addEventListener('click', event => { if (event.target.closest('#refresh-availability')) refresh(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); controller?.abort(); } else refresh(); });
-window.addEventListener('pagehide', () => { controller?.abort(); clearTimeout(timer); clearTimeout(expiryTimer); rendered = ''; main.textContent = 'Checking published availability…'; });
+function suspend() {
+  controller?.abort();
+  clearTimeout(timer);
+  clearTimeout(expiryTimer);
+  rendered = '';
+  main.removeAttribute('aria-busy');
+  main.textContent = 'Checking published availability…';
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspend();
+  else refresh();
+});
+window.addEventListener('pagehide', suspend);
 window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 refresh();
