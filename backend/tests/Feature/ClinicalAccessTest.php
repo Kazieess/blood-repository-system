@@ -57,6 +57,29 @@ class ClinicalAccessTest extends TestCase
         $this->getJson($path.'/'.$record['id'].'/history')->assertForbidden();
     }
 
+    public function test_write_only_grant_never_returns_restricted_fields_on_create_retry_or_correction(): void
+    {
+        $actor = $this->staff();
+        $donor = Donor::factory()->create(['created_by' => $actor->id, 'updated_by' => $actor->id]);
+        $this->signIn($actor);
+        $this->grant($donor, $actor, ['screening.write']);
+        $path = '/api/v1/donors/'.$donor->id.'/clinical/screening';
+        $headers = ['Idempotency-Key' => (string) Str::uuid()];
+        $body = $this->body();
+        $created = $this->postJson($path, $body, $headers)->assertCreated();
+        $id = $created->json('data.id');
+        $receipt = ['id' => $id, 'version' => 1, 'status' => 'recorded'];
+        $created->assertExactJson(['data' => $receipt]);
+        $this->getJson($path)->assertForbidden();
+        $this->patchJson($path.'/'.$id, [...$body, 'version' => 1, 'reason' => 'QA correction'])
+            ->assertOk()->assertExactJson(['data' => [...$receipt, 'version' => 2]]);
+        $this->postJson($path, $body, $headers)->assertOk()->assertExactJson(['data' => [...$receipt, 'version' => 2]]);
+        $this->grant($donor, $actor, []);
+        $this->postJson($path, $body, $headers)->assertForbidden();
+        $this->assertDatabaseCount('clinical_entries', 1);
+        $this->assertDatabaseCount('clinical_revisions', 2);
+    }
+
     public function test_independent_review_correction_and_encrypted_history_preserve_provenance(): void
     {
         $author = $this->staff();
@@ -79,6 +102,7 @@ class ClinicalAccessTest extends TestCase
         $this->patchJson($path.'/'.$record['id'], $correction)->assertOk()->assertJsonPath('data.status', 'recorded')->assertJsonPath('data.reviewed_by', null);
         $this->patchJson($path.'/'.$record['id'], $correction)->assertConflict();
         $this->getJson($path.'/'.$record['id'].'/history')->assertOk()->assertJsonPath('meta.total', 3)->assertJsonPath('data.0.snapshot.reason', 'Fictional restricted correction');
+        $this->getJson($path.'/'.$record['id'].'/history?page=0')->assertUnprocessable();
         $this->assertStringNotContainsString('Fictional restricted correction', json_encode(DB::table('audit_logs')->get()));
         $this->assertStringNotContainsString('Fictional restricted correction', json_encode(DB::table('clinical_revisions')->get()));
         $this->signIn($this->staff('System Administrator'));
@@ -95,7 +119,7 @@ class ClinicalAccessTest extends TestCase
         $body = [...$this->body(), 'payload' => ['results' => ['qa_result' => 12.5], 'notes' => 'Fictional result only']];
         $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
         $field = ['version' => 0, 'key' => 'qa_result', 'label' => 'Fictional QA measurement', 'format' => 'number', 'unit' => 'QA units', 'reference_text' => 'Fictional reference only', 'required' => true, 'active' => true, 'reason' => 'Fictional catalog definition'];
-        $this->postJson('/api/v1/clinical-catalog', $field)->assertOk();
+        $this->postJson('/api/v1/clinical-catalog', [...$field, 'version' => '0'])->assertOk();
         $this->postJson($path, [...$body, 'payload' => ['results' => ['qa_result' => 'invalid']]], ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
         $this->postJson($path, [...$body, 'payload' => ['results' => ['qa_result' => 1, 'unexpected' => 'secret']]], ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
         $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->assertJsonPath('data.payload.definitions.0.label', 'Fictional QA measurement');

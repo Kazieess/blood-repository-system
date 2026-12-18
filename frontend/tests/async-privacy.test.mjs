@@ -85,6 +85,22 @@ test('late report export cannot download after navigating away', async () => {
   } finally { URL.createObjectURL = original; await browser.close(); }
 });
 
+test('incomplete reports and unconfirmed alert actions never announce success', async () => {
+  const { browser, operations, notices } = setup();
+  const trigger = browser.document.createElement('button');
+  try {
+    operations.state = { kind: 'inventory', params: new URLSearchParams(), data: { data: [] } };
+    globalThis.fetch = async () => response({});
+    trigger.dataset.op = 'report-export';
+    await assert.rejects(operations.command(trigger), /No file was downloaded/);
+    assert.equal(trigger.disabled, false);
+    trigger.dataset.op = 'reconcile';
+    await assert.rejects(operations.command(trigger), /not confirmed/);
+    assert.equal(trigger.disabled, false);
+    assert.deepEqual(notices, []);
+  } finally { await browser.close(); }
+});
+
 test('report navigation rejects unsupported kinds before requesting data', async () => {
   const { browser, operations } = setup();
   let requests = 0; globalThis.fetch = async () => { requests += 1; return response({ data: [] }); };

@@ -8,7 +8,7 @@ use App\Models\ClinicalEntry;
 use App\Models\ClinicalField;
 use App\Models\ClinicalRevision;
 use App\Models\Donation;
-use App\Models\Donor;
+use App\Models\DonorAssignment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -21,18 +21,29 @@ use Illuminate\Validation\Rule;
 
 class ClinicalController extends Controller
 {
-    private function permit(Request $request, string $donor, string $category, string $action): Donor
+    private function permit(Request $request, string $donor, string $category, string $action, bool $lock = false): DonorAssignment
     {
         abort_unless(in_array($category, ['screening', 'laboratory', 'eligibility'], true), 404);
         abort_unless($request->user()->hasPermission('donors.read'), 403);
-        $record = Donor::visibleTo($request->user())->findOrFail($donor);
-        $assignment = $record->assignments()->where('user_id', $request->user()->id)->where('active', true)->firstOrFail();
+        $query = DonorAssignment::where('donor_id', $donor)->where('user_id', $request->user()->id)->where('active', true);
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $assignment = $query->firstOrFail();
         abort_unless(in_array($category.'.'.$action, $assignment->clinical_permissions ?? [], true), 403);
         if ($action === 'review') {
             abort_unless(in_array($category.'.read', $assignment->clinical_permissions ?? [], true), 403);
         }
 
-        return $record;
+        return $assignment;
+    }
+
+    private function writeResponse(ClinicalEntry $entry, DonorAssignment $assignment, int $status = 200): JsonResponse
+    {
+        $canRead = in_array($entry->category.'.read', $assignment->clinical_permissions ?? [], true);
+        $data = $canRead ? $this->present($entry) : $entry->only(['id', 'version', 'status']);
+
+        return response()->json(['data' => $data], $status);
     }
 
     private function present(ClinicalEntry $entry): array
@@ -60,6 +71,7 @@ class ClinicalController extends Controller
     {
         $this->permit($request, $donor, $category, 'read');
         $record = ClinicalEntry::where('donor_id', $donor)->where('category', $category)->findOrFail($entry);
+        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
         $revisions = ClinicalRevision::where('clinical_entry_id', $entry)->orderByDesc('version')->paginate(5);
         $this->audit($request, 'clinical.'.$category.'.history_read', $record->id);
 
@@ -108,29 +120,30 @@ class ClinicalController extends Controller
         abort_unless(Str::isUuid($key), 422, 'A UUID recording key is required.');
         $hash = hash('sha256', json_encode([$donor, $category, $input], JSON_THROW_ON_ERROR));
         $lookup = fn () => ClinicalEntry::where('recorded_by', $request->user()->id)->where('creation_key', $key)->first();
-        if ($existing = $lookup()) {
+        $replay = function (ClinicalEntry $existing, DonorAssignment $assignment) use ($hash): JsonResponse {
             abort_unless(hash_equals($existing->creation_hash, $hash), 409);
 
-            return response()->json(['data' => $this->present($existing)]);
-        }
+            return $this->writeResponse($existing, $assignment);
+        };
         try {
-            $record = DB::transaction(function () use ($request, $input, $key, $hash, $donor, $category): ClinicalEntry {
+            return DB::transaction(function () use ($request, $input, $key, $hash, $donor, $category, $lookup, $replay): JsonResponse {
+                $assignment = $this->permit($request, $donor, $category, 'write', lock: true);
+                if ($existing = $lookup()) {
+                    return $replay($existing, $assignment);
+                }
+
                 $record = ClinicalEntry::create([...$input, 'donor_id' => $donor, 'category' => $category, 'recorded_by' => $request->user()->id, 'updated_by' => $request->user()->id, 'status' => 'recorded', 'version' => 1, 'creation_key' => $key, 'creation_hash' => $hash]);
                 $this->revision($record, 'Initial recording');
                 $this->audit($request, 'clinical.'.$category.'.created', $record->id);
 
-                return $record;
+                return $this->writeResponse($record, $assignment, 201);
             });
         } catch (QueryException $exception) {
             if ($existing = $lookup()) {
-                abort_unless(hash_equals($existing->creation_hash, $hash), 409);
-
-                return response()->json(['data' => $this->present($existing)]);
+                return $replay($existing, $this->permit($request, $donor, $category, 'write'));
             }
             throw $exception;
         }
-
-        return response()->json(['data' => $this->present($record)], 201);
     }
 
     public function update(Request $request, string $donor, string $category, string $entry): JsonResponse
@@ -138,8 +151,11 @@ class ClinicalController extends Controller
         $this->permit($request, $donor, $category, 'write');
         $input = $this->fields($request, $category);
         $extra = $request->validate(['version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'min:3', 'max:1000']]);
-        $record = DB::transaction(function () use ($request, $donor, $category, $entry, $input, $extra): ClinicalEntry {
-            $record = ClinicalEntry::where('donor_id', $donor)->where('category', $category)->findOrFail($entry);
+
+        return DB::transaction(function () use ($request, $donor, $category, $entry, $input, $extra): JsonResponse {
+            $assignment = $this->permit($request, $donor, $category, 'write', lock: true);
+            $record = ClinicalEntry::where('donor_id', $donor)->where('category', $category)->lockForUpdate()->findOrFail($entry);
+            abort_if($record->version !== (int) $extra['version'], 409);
             if ($category === 'laboratory') {
                 abort_if(array_diff(array_keys($record->payload['results'] ?? []), array_keys($input['payload']['results'] ?? [])) !== [], 422, 'A correction must retain all recorded result fields. Restore the approved field definition before correcting a retired field.');
             }
@@ -150,10 +166,8 @@ class ClinicalController extends Controller
             $this->revision($record, $extra['reason']);
             $this->audit($request, 'clinical.'.$category.'.corrected', $entry);
 
-            return $record;
+            return $this->writeResponse($record, $assignment);
         });
-
-        return response()->json(['data' => $this->present($record)]);
     }
 
     public function review(Request $request, string $donor, string $category, string $entry): JsonResponse
@@ -161,7 +175,9 @@ class ClinicalController extends Controller
         $this->permit($request, $donor, $category, 'review');
         $input = $request->validate(['version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'min:3', 'max:1000']]);
         $record = DB::transaction(function () use ($request, $donor, $category, $entry, $input): ClinicalEntry {
-            $record = ClinicalEntry::where('donor_id', $donor)->where('category', $category)->findOrFail($entry);
+            $this->permit($request, $donor, $category, 'review', lock: true);
+            $record = ClinicalEntry::where('donor_id', $donor)->where('category', $category)->lockForUpdate()->findOrFail($entry);
+            abort_if($record->version !== (int) $input['version'], 409);
             abort_if(! config('repository.allow_clinical_self_review') && $record->updated_by === $request->user()->id, 403, 'A different authorized staff member must review this entry.');
             abort_if($record->status !== 'recorded', 409);
             $changed = ClinicalEntry::whereKey($entry)->where('version', $input['version'])->update(['status' => 'reviewed', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
@@ -201,7 +217,7 @@ class ClinicalController extends Controller
                 abort_if(ClinicalField::whereKey($record->id)->where('version', $input['version'])->update($record->getDirty()) !== 1, 409);
                 $record->refresh();
             } else {
-                abort_unless($input['version'] === 0, 409);
+                abort_unless((int) $input['version'] === 0, 409);
                 abort_if(ClinicalField::where('key', $input['key'])->exists(), 409);
                 $record = ClinicalField::create([...$fields, 'version' => 1]);
             }
