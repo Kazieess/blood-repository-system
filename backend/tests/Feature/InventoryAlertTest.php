@@ -49,7 +49,7 @@ class InventoryAlertTest extends TestCase
     private function unit(string $reference, int $hours = 2): array
     {
         $unit = $this->postJson('/api/v1/inventory', ['reference' => $reference, 'blood_type' => 'O+', 'component' => 'Fictional component', 'location' => 'Fictional store', 'collected_at' => now()->subDay()->toISOString(), 'expires_at' => now()->addHours($hours)->toISOString(), 'reason' => 'Documented fictional unit'], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data');
-        $actor = auth()->user();
+        $actor = auth('web')->user();
         $donor = Donor::factory()->create(['created_by' => $actor->id, 'updated_by' => $actor->id]);
         $source = Donation::create(['donor_id' => $donor->id, 'reference' => 'DON-'.$reference, 'donated_on' => now('Asia/Manila')->subDay()->toDateString(), 'location' => 'Fictional source', 'status' => 'completed', 'created_by' => $actor->id, 'creation_key' => (string) Str::uuid(), 'creation_hash' => str_repeat('a', 64), 'version' => 1]);
         BloodUnit::whereKey($unit['id'])->update(['donation_id' => $source->id]);

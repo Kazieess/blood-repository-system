@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Mail\Mailer;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
@@ -36,7 +37,11 @@ final class RepositoryConfiguration
         }
 
         try {
-            $transport = Mail::mailer()->getSymfonyTransport();
+            $mailer = Mail::mailer();
+            if (! $mailer instanceof Mailer) {
+                return false;
+            }
+            $transport = $mailer->getSymfonyTransport();
             if (config('app.env') !== 'production') {
                 return $transport instanceof SmtpTransport;
             }

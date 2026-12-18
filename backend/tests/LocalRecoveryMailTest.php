@@ -59,8 +59,8 @@ class LocalRecoveryMailTest extends TestCase
             $this->assertSame($user->email, $message['To'][0]['Address']);
             preg_match('~http://127\.0\.0\.1:8000/recovery#token=([a-zA-Z0-9]+)&email=([^"\\s<]+)~', html_entity_decode($message['HTML']), $link);
             $this->assertTrue(isset($link[2]) && rawurldecode($link[2]) === $user->email, 'Expected a reset link for the fictional account.');
-            $page = $this->get(parse_url($link[0], PHP_URL_PATH))->assertOk();
-            $this->assertFileEquals(base_path('../frontend/recovery.html'), $page->baseResponse->getFile()->getPathname());
+            $path = $this->servedFilePath(parse_url($link[0], PHP_URL_PATH));
+            $this->assertFileEquals(base_path('../frontend/recovery.html'), $path);
             $password = 'Fictional-Recovery8!';
             $body = ['token' => $link[1], 'email' => $user->email, 'password' => $password, 'password_confirmation' => $password];
             $this->postJson('/api/v1/auth/reset-password', $body)->assertOk();
