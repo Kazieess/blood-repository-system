@@ -1,15 +1,12 @@
 import { escapeHtml as e } from './ui.js';
-import { heading, table } from './components.js';
+import { heading, records } from './components.js';
+export { records };
 import { bloodTypes, timestamp, pager } from './workspace-ui.js';
 
 export const labels = { forecasts: 'Release forecast', reports: 'Inventory reports', 'donation-reports': 'Donation reports', publications: 'Public availability', staff: 'Staff accounts', trace: 'Linked blood units', donations: 'Donation history', inventory: 'Blood inventory', alerts: 'Stock alerts', 'stock-rules': 'Stock rules', assignments: 'Staff assignments', clinical: 'Clinical records', catalog: 'Laboratory catalog', backups: 'Backup & recovery' };
 export const titleCase = value => String(value ?? '').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 export const action = (label, op, id = '', primary = false) => `<button type="button" class="button ${primary ? 'primary' : 'secondary'}" data-op="${e(op)}" data-id="${e(id)}">${e(label)}</button>`;
 export const notice = text => `<p class="notice">${e(text)}</p>`;
-export function records(headers, rows, caption) {
-  if (!rows.length) return `<div class="empty-state"><h2>No matching records</h2><p>Adjust the filters or add a permitted record.</p></div>`;
-  return `<div class="ops-desktop">${table(headers, rows, caption)}</div><ul class="ops-cards" aria-label="${e(caption)}">${rows.map(row => `<li><dl>${headers.map((label, i) => `<div><dt>${e(label)}</dt><dd>${row[i]}</dd></div>`).join('')}</dl></li>`).join('')}</ul>`;
-}
 export function input(name, label, value = '', type = 'text', extra = '') {
   return `<label class="field" data-label="${e(label)}">${e(label)}<input name="${e(name)}" type="${e(type)}" value="${e(value ?? '')}" ${extra}><span class="field-error" data-error="${e(name)}"></span></label>`;
 }

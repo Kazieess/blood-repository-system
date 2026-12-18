@@ -99,6 +99,11 @@ async function checkSession() {
     clearSession(error.status === 401 ? '' : errorText(error));
   }
 }
+function focusPage() {
+  main.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+}
+
 async function render(focus = true) {
   operations.clear();
   const requestId = ++generation; loadController?.abort(); loadController = new AbortController();
@@ -142,7 +147,7 @@ async function render(focus = true) {
     else throw new ApiError('This page does not exist.', 404);
     if (requestId !== generation) return;
     main.innerHTML = html; document.title = `${currentDonor ? 'Donor profile' : sectionLabels[current.section] ?? 'Workspace'} | Blood Repository`;
-    if (focus) main.focus();
+    if (focus) focusPage();
   } catch (error) {
     if (requestId !== generation || error?.name === 'AbortError') return;
     if (error.status === 401 || error.status === 419) { clearSession('Your session ended. Sign in again to continue.'); return; }
@@ -151,10 +156,10 @@ async function render(focus = true) {
       main.innerHTML = `<section class="panel empty-state" role="alert"><h1>Check the filters</h1>
         <p>One or more filter values could not be applied.</p>
         <a class="button secondary" href="#/${e(path)}">Clear filters</a></section>`;
-      if (focus) main.focus();
+      if (focus) focusPage();
       return;
     }
-    main.innerHTML = view.failure(error instanceof ApiError ? error : new ApiError('The workspace could not read the server response. Try again.', 0)); if (focus) main.focus();
+    main.innerHTML = view.failure(error instanceof ApiError ? error : new ApiError('The workspace could not read the server response. Try again.', 0)); if (focus) focusPage();
   } finally { if (requestId === generation) main.removeAttribute('aria-busy'); }
 }
 function openRecord(edit, trigger) {
