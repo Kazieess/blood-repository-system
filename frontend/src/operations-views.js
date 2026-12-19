@@ -17,7 +17,7 @@ export function select(name, label, choices, value = '', extra = '') {
   return `<label class="field" data-label="${e(label)}">${e(label)}<select name="${e(name)}" ${extra}>${choices.map(item => { const [key, text] = Array.isArray(item) ? item : [item, titleCase(item)]; return `<option value="${e(key)}" ${String(key) === String(value) ? 'selected' : ''}>${e(text)}</option>`; }).join('')}</select><span class="field-error" data-error="${e(name)}"></span></label>`;
 }
 export function checkbox(name, label, checked = false, extra = '') {
-  return `<label class="checkbox-field full" data-label="${e(label)}"><input type="checkbox" name="${e(name)}" ${checked ? 'checked' : ''} ${extra}>${e(label)}</label>`;
+  return `<label class="checkbox-field full" data-label="${e(label)}"><input type="checkbox" name="${e(name)}" ${checked ? 'checked' : ''} ${extra}><span>${e(label)}<span class="field-error" data-error="${e(name)}"></span></span></label>`;
 }
 export const reason = () => area('reason', 'Reason / recordkeeping context', '', 'required minlength="3" maxlength="500"');
 export function phtInput(instant) {
@@ -50,8 +50,21 @@ function stockOverview({ available_total: total, available_by_type: counts }) {
   </nav>`;
 }
 
-function expiredStock(item) {
-  return item.expired && !['released', 'discarded'].includes(item.status);
+function stockState(item) {
+  if (item.stock_state) return item.stock_state;
+  if (item.expired && !['released', 'discarded'].includes(item.status)) return 'expired';
+  return item.status === 'available' ? 'unconfirmed' : item.status;
+}
+
+export function stockLabel(item) {
+  const state = stockState(item);
+  const recorded = state === 'expired' && ['spoiled', 'quarantined'].includes(item.status);
+  return recorded ? `${titleCase(state)} (${titleCase(item.status)})` : titleCase(state);
+}
+
+function stockBadge(item) {
+  const warning = ['expired', 'unverified', 'unconfirmed', 'spoiled'].includes(stockState(item));
+  return `<span class="badge ${warning ? 'danger' : 'muted'}">${e(stockLabel(item))}</span>`;
 }
 
 export function inventory(state, canWrite) {
@@ -72,8 +85,7 @@ export function inventory(state, canWrite) {
     </div>`;
   const rows = data.data.map(item => [
     e(item.reference), `${e(item.blood_type)} · ${e(item.component)}`, e(item.location),
-    `${e(timestamp(item.expires_at))}${expiredStock(item) ? ' <span class="badge danger">Expired</span>' : ''}`,
-    `<span class="badge ${item.status === 'spoiled' ? 'danger' : 'muted'}">${e(titleCase(item.status))}</span>`,
+    e(timestamp(item.expires_at)), stockBadge(item),
     `<a class="button secondary" href="#/inventory/${e(item.id)}" aria-label="Open unit ${e(item.reference)}">Open unit</a>`,
   ]);
   const list = records(['Bag reference', 'Blood / component', 'Location', 'Expiry (PHT)', 'State', 'Record'], rows, 'Persistent blood inventory');
@@ -83,7 +95,7 @@ export function unit(state, canWrite) {
   const item = state.data.data;
   const sourceControl = canWrite && item.source_linked === false && ['pending', 'available'].includes(item.status) ? action('Link source donation', 'unit-source', item.id) : '';
   const controls = canWrite && item.allowed_actions?.length ? action('Record stock action', 'unit-action', item.id, true) : '';
-  return `<a class="back-link" href="#/inventory">Back to inventory</a>${heading('UNIT RECORD', item.reference, `${item.blood_type} · ${item.component} · ${item.location}`, controls + sourceControl)}${notice(expiredStock(item) ? 'This unit is expired and excluded from available stock.' : 'Expiry order is a recordkeeping aid. It does not authorize suitability or release.')}${wrap(`<dl class="details-grid"><div><dt>State</dt><dd>${e(titleCase(item.status))}</dd></div><div><dt>Saved version</dt><dd>${item.version}</dd></div><div><dt>Collected (PHT)</dt><dd>${e(timestamp(item.collected_at))}</dd></div><div><dt>Expires (PHT)</dt><dd>${e(timestamp(item.expires_at))}</dd></div><div><dt>Verification recorded</dt><dd>${item.verified_at ? e(timestamp(item.verified_at)) : 'Not recorded'}</dd></div><div><dt>Quantity</dt><dd>One tracked unit</dd></div><div><dt>Source donation</dt><dd>${item.source_linked ? 'Linked' : 'Not linked; unavailable for release'}</dd></div></dl>`)}<section class="panel padded section-gap"><h2>Stock history</h2>${records(['Action', 'Staff reference', 'Reason', 'Time'], item.history.map(row => [e(titleCase(row.action)), e(row.actor_id), e(row.reason), e(timestamp(row.created_at))]), 'Inventory history')}</section>`;
+  return `<a class="back-link" href="#/inventory">Back to inventory</a>${heading('UNIT RECORD', item.reference, `${item.blood_type} · ${item.component} · ${item.location}`, controls + sourceControl)}${notice(stockState(item) === 'expired' ? 'This unit is expired and excluded from available stock.' : 'Expiry order is a recordkeeping aid. It does not authorize suitability or release.')}${wrap(`<dl class="details-grid"><div><dt>State</dt><dd>${stockBadge(item)}</dd></div><div><dt>Saved version</dt><dd>${item.version}</dd></div><div><dt>Collected (PHT)</dt><dd>${e(timestamp(item.collected_at))}</dd></div><div><dt>Expires (PHT)</dt><dd>${e(timestamp(item.expires_at))}</dd></div><div><dt>Verification recorded</dt><dd>${item.verified_at ? e(timestamp(item.verified_at)) : 'Not recorded'}</dd></div><div><dt>Quantity</dt><dd>One tracked unit</dd></div><div><dt>Source donation</dt><dd>${item.source_linked ? 'Linked' : 'Not linked; unavailable for release'}</dd></div></dl>`)}<section class="panel padded section-gap"><h2>Stock history</h2>${records(['Action', 'Staff reference', 'Reason', 'Time'], item.history.map(row => [e(titleCase(row.action)), e(row.actor_id), e(row.reason), e(timestamp(row.created_at))]), 'Inventory history')}</section>`;
 }
 export function assignments(state) {
   const { id, data, params } = state;
@@ -118,5 +130,5 @@ export function backups(state) {
 }
 
 export function trace({ donor, id, data, params }) {
-  return '<a class="back-link" href="#/donors/' + e(id) + '">Back to donor profile</a>' + heading('TRACEABILITY', donor.name, 'Blood units linked to recorded donations. Clinical values remain in the restricted clinical workspace.') + wrap(records(['Donation reference', 'Bag reference', 'Component', 'State', 'Record'], data.data.map(row => [e(row.donation_reference), e(row.reference), e(row.component), e(titleCase(row.status)), '<a class="button secondary" href="#/inventory/' + e(row.id) + '">Open unit</a>']), 'Linked blood units') + paging(data, params, 'trace/' + id));
+  return '<a class="back-link" href="#/donors/' + e(id) + '">Back to donor profile</a>' + heading('TRACEABILITY', donor.name, 'Blood units linked to recorded donations. Clinical values remain in the restricted clinical workspace.') + wrap(records(['Donation reference', 'Bag reference', 'Component', 'State', 'Record'], data.data.map(row => [e(row.donation_reference), e(row.reference), e(row.component), stockBadge(row), '<a class="button secondary" href="#/inventory/' + e(row.id) + '">Open unit</a>']), 'Linked blood units') + paging(data, params, 'trace/' + id));
 }

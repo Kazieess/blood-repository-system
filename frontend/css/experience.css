@@ -44,6 +44,7 @@
 .full { grid-column: 1 / -1; }
 .checkbox-field { display: flex; align-items: flex-start; gap: var(--space-3); font-size: 13px; color: var(--muted); }
 .checkbox-field input { width: 20px; height: 20px; min-height: 20px; margin: 0; accent-color: var(--red); flex-shrink: 0; }
+.checkbox-field .field-error:not(:empty) { display: block; margin-top: var(--space-1); font-size: inherit; }
 textarea { width: 100%; padding: var(--space-3); font: inherit; font-size: 14px; border: 1px solid #aebcc4; border-radius: var(--radius-sm); color: var(--navy); resize: vertical; }
 .form-error { color: var(--red); font-size: 13px; flex-basis: 100%; }
 .form-error:empty { display: none; }

@@ -41,9 +41,8 @@ class ReportController extends Controller
         if (! empty($input['to'])) {
             $query->where($column, '<', CarbonImmutable::parse($input['to'], 'Asia/Manila')->addDay()->startOfDay()->utc());
         }
-        $state = "CASE WHEN status IN ('released', 'discarded') THEN status WHEN expires_at <= ? THEN 'expired' WHEN status = 'available' AND (donation_id IS NULL OR verified_at IS NULL OR NOT EXISTS (SELECT 1 FROM donations WHERE donations.id = blood_units.donation_id AND donations.status = 'completed')) THEN 'unverified' ELSE status END";
 
-        return $query->select('blood_type', 'component', 'location')->selectRaw($state.' as stock_state', [now()])->selectRaw('COUNT(*) as units')->groupBy('blood_type', 'component', 'location', 'stock_state')->orderBy('blood_type')->orderBy('component')->orderBy('location')->orderBy('stock_state');
+        return $query->select('blood_type', 'component', 'location')->withStockState()->selectRaw('COUNT(*) as units')->groupBy('blood_type', 'component', 'location', 'stock_state')->orderBy('blood_type')->orderBy('component')->orderBy('location')->orderBy('stock_state');
     }
 
     public function index(Request $request, string $kind): JsonResponse

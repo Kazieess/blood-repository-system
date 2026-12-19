@@ -221,6 +221,15 @@ class ReportAvailabilityTest extends TestCase
             $this->assertSame(['available' => 1, 'unverified' => 3], collect($rows)->pluck('units', 'stock_state')->all());
         }
         $this->assertSame(1, BloodUnit::available()->count());
+        $inventory = $this->getJson('/api/v1/inventory')->assertOk()->assertJsonPath('available_total', 1)->json('data');
+        $states = collect($inventory)->countBy('stock_state');
+        $this->assertSame(1, $states->get('available'));
+        $this->assertSame(3, $states->get('unverified'));
+        foreach ($inventory as $unit) {
+            $this->getJson('/api/v1/inventory/'.$unit['id'])->assertOk()
+                ->assertJsonPath('data.stock_state', $unit['stock_state'])
+                ->assertJsonMissingPath('data.donation_id');
+        }
     }
 
     public function test_publication_recovers_from_real_duplicate_key_after_a_stale_lookup(): void

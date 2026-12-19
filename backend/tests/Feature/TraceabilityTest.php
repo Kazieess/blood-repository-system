@@ -45,6 +45,10 @@ class TraceabilityTest extends TestCase
         $this->getJson('/api/v1/inventory/'.$unit['id'])->assertOk()->assertJsonPath('data.source_linked', true)->assertJsonMissingPath('data.donation_id')->assertJsonMissingPath('data.donor_id');
         $this->patchJson('/api/v1/donors/'.$donor->id.'/donations/'.$source['id'], ['version' => 1, 'donated_on' => $source['donated_on'], 'location' => $source['location'], 'status' => 'voided', 'reason' => 'Attempt void'])->assertConflict();
         $this->assertSame(1, BloodUnit::available()->count());
+        $this->travel(2)->days();
+        $this->getJson('/api/v1/donors/'.$donor->id.'/units')->assertOk()
+            ->assertJsonPath('data.0.stock_state', 'expired')
+            ->assertJsonPath('data.0.status', 'available');
     }
 
     public function test_date_mismatch_and_audit_failure_do_not_link_stock(): void

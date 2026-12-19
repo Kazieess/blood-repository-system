@@ -22,9 +22,9 @@ class TraceabilityController extends Controller
         abort_unless($request->user()->hasPermission('donors.read') && $request->user()->hasPermission('inventory.read'), 403);
         Donor::visibleTo($request->user())->findOrFail($donor);
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
-        $records = BloodUnit::whereHas('donation', fn ($q) => $q->where('donor_id', $donor))->with('donation:id,reference')->orderBy('expires_at')->orderBy('id')->paginate(10);
+        $records = BloodUnit::withStockState()->whereHas('donation', fn ($q) => $q->where('donor_id', $donor))->with('donation:id,reference')->orderBy('expires_at')->orderBy('id')->paginate(10);
 
-        return response()->json(['data' => collect($records->items())->map(fn ($unit) => ['id' => $unit->id, 'reference' => $unit->reference, 'donation_reference' => $unit->donation->reference, 'component' => $unit->component, 'status' => $unit->status, 'expires_at' => $unit->expires_at->toISOString()]), 'meta' => ['total' => $records->total(), 'current_page' => $records->currentPage(), 'last_page' => $records->lastPage()]]);
+        return response()->json(['data' => collect($records->items())->map(fn ($unit) => ['id' => $unit->id, 'reference' => $unit->reference, 'donation_reference' => $unit->donation->reference, 'component' => $unit->component, 'status' => $unit->status, 'stock_state' => $unit->stock_state, 'expires_at' => $unit->expires_at->toISOString()]), 'meta' => ['total' => $records->total(), 'current_page' => $records->currentPage(), 'last_page' => $records->lastPage()]]);
     }
 
     public function link(Request $request, string $unit, StockEvaluator $evaluator): JsonResponse
