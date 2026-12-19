@@ -347,7 +347,12 @@ async function submitDonor(form) {
     form.querySelector('.workspace-form-status').textContent = 'Saving donor record…';
     const result = form.dataset.id ? await api.updateDonor(form.dataset.id, values) : await api.createDonor(values, pendingKey);
     if (!form.isConnected) return;
-    if (!result?.data?.id) throw new ApiError('The server did not confirm a donor reference.', 0);
+    const saved = result?.data;
+    const validId = typeof saved?.id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(saved.id);
+    if (!validId || !Number.isSafeInteger(saved.version) || saved.version < 1
+        || (form.dataset.id && (saved.id !== form.dataset.id || saved.version !== values.version + 1))) {
+      throw new ApiError('The server did not confirm the expected donor record.', 0);
+    }
     resetEditor(); dialog.close(); navigate(`donors/${encodeURIComponent(result.data.id)}`); toast('Saved to the database.');
   } catch (error) {
     if (!form.isConnected) return;
@@ -357,7 +362,14 @@ async function submitDonor(form) {
     if (error.status === 409 && form.dataset.id) editor.showConflict(form);
     else if (error.status === 409) { region.textContent += ' This registration reference was already used. Check the registry before starting another registration.'; region.focus(); }
     else if (error.status === 422) { editor.showDetails(form); if (!editor.showFieldErrors(form, error.errors ?? {})) region.focus(); }
-    else { if (!form.dataset.id && error.status === 0) region.textContent += ' The save could not be confirmed. Retry this unchanged entry to avoid creating a duplicate.'; region.focus(); }
+    else {
+      if (error.status === 0 || error.status >= 500) {
+        region.textContent += form.dataset.id
+          ? ' The correction was not confirmed. Check the saved record before making another change.'
+          : ' The save could not be confirmed. Retry this unchanged entry to avoid creating a duplicate.';
+      }
+      region.focus();
+    }
   } finally {
     form.querySelector('.workspace-form-status').textContent = '';
     button.disabled = false;
