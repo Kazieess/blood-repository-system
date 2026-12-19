@@ -41,7 +41,8 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Reserve the SQLite writer before reading assignments and record versions.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

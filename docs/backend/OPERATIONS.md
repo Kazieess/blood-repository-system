@@ -2,6 +2,12 @@
 
 Implementation baseline: 9 November 2026. The user authorized Red Cross Administrator-managed assignments and separate clinical grants, with an initially empty configurable laboratory catalog. This document specifies development behavior, not medical policy or production readiness.
 
+## Concurrent corrections on local SQLite
+
+SQLite starts explicit transactions in `IMMEDIATE` mode so a writer waits its turn before checking assignments and reading versions. When two assigned staff submit corrections against one version, only one correction should commit. The other request gets HTTP 409. Keep the draft, choose **Load latest record**, compare the fields and review before saving again.
+
+Run `npm.cmd run test:backend` from the repository root with PHP cURL and SQLite enabled. `HttpIntegrationTest` starts two loopback servers on a temporary SQLite database. It checks that concurrent registration retries create one donor, five competing edit pairs each advance the version once with the correct audit actor, and duplicate donation references count once. This checks write consistency on SQLite. MySQL concurrency and sustained load require separate tests.
+
 ## Access and migration
 
 All operational donor reads, corrections, donation history and counts require an active donor assignment and the existing action permission. There is no administrator bypass for donor/clinical details. Red Cross Administrators can manage assignments using a reference-only queue and active operational staff directory. They may assign themselves explicitly. Assignment changes require a reason and current version. Revocation retains the row/version, clears grants and applies on the next protected request; re-grant does not reset the version. Inactive accounts remain blocked independently.
