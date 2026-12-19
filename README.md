@@ -41,7 +41,7 @@ cd blood-repository-system
 
 GitHub authentication is required for private access. The default development branch is `develop`.
 
-Use Git, Node.js and npm, Composer 2, and PHP with curl, fileinfo, mbstring, OpenSSL, PDO SQLite, SQLite3, PDO MySQL and ZIP. The recorded runtime baseline is **Node 26.8.2, npm 11.19.1 and PHP 8.4.27**. `.node-version` and CI record that Node version. PHP dependencies require PHP 8.3+; tests on other runtime versions are not implied by the baseline.
+Use Git, Node.js and npm, Composer 2, and PHP with curl, fileinfo, mbstring, OpenSSL, PDO SQLite, SQLite3, PDO MySQL and ZIP. The recorded runtime baseline is **Node 26.8.2, npm 11.19.1 and PHP 8.4.27**. `.node-version` and CI record that Node version. The locked Composer dependencies require PHP 8.4.1 or later. Other runtime versions need separate testing.
 
 From the cloned project root, install the locked frontend test dependencies:
 

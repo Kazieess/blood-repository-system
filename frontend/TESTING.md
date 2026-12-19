@@ -268,7 +268,7 @@ The Windows HTTP test must be able to stop its own temporary process tree. A res
 | Browser cannot connect | Leave the server terminal open and check startup output. Verify port 8000. |
 | Port 8000 is occupied | If your existing project server is running, use it. Otherwise identify the owner; stop only a server you own before restarting. |
 | Login does not work | Create a local account with `-Action user`; use the credentials for that account. Use the same hostname and port throughout. |
-| PHP version error | The script prefers `.tools/php84/php.exe` and otherwise needs PHP 8.3+. XAMPP PHP 8.2 cannot run this Laravel backend. |
+| PHP version error | The script prefers `.tools/php84/php.exe`. The locked packages require PHP 8.4.1 or later. Use PHP 8.4.27 to match CI. |
 | Missing vendor/autoload.php | Install the locked backend dependencies using the portable runtime instructions in `backend/README.md`. |
 | Missing tables/key | Complete local setup, then retry. Preserve existing development data. |
 | Missing Happy DOM module | Run `npm.cmd ci --ignore-scripts --no-audit --no-fund` from the project root. Tests no longer depend on `tmp/frontend-qa`. |
