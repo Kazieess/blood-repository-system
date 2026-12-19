@@ -27,6 +27,18 @@ test('report summaries label page scope, combine states, and preserve filters', 
   assert.throws(() => render('reports', [{ units: null }]), /Invalid report count/);
 });
 
+test('CSV availability uses the server group limit rather than the quantity or page size', () => {
+  const report = total => reports({ section: 'reports', params: new URLSearchParams(), data: {
+    data: [{ units: 8000, stock_state: 'released' }], scope: 'QA',
+    meta: { total, filtered_quantity: 8050, current_page: 1, last_page: 2, export_limit: 25 },
+  } });
+  assert.match(report(25), /data-op="report-export"/);
+  assert.doesNotMatch(report(26), /data-op="report-export"|CSV includes all pages/);
+  assert.match(report(26), /26 groups.*25 groups or fewer/);
+  assert.doesNotMatch(reports({ section: 'reports', params: new URLSearchParams(),
+    data: { data: [], meta: { total: 0, last_page: 1, current_page: 1 }, scope: 'QA' } }), /data-op="report-export"/);
+});
+
 test('donation reports distinguish event states and omit unsupported blood type controls', () => {
   const html = render('donation-reports', [{ status: 'voided', units: 1 }, { status: 'completed', units: 3 }]);
   assert.match(html, /4 donation events/);

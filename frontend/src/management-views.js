@@ -17,6 +17,12 @@ export function reports({ data, params, section }) {
     groups.set(state, (groups.get(state) || 0) + count);
     total += count;
   }
+  const { total: groupCount, export_limit: limit } = data.meta;
+  const overLimit = Number.isSafeInteger(limit) && groupCount > limit;
+  const download = groupCount && !overLimit ? action('Download filtered CSV', 'report-export') : '';
+  const exportHint = overLimit
+    ? notice(`This report has ${groupCount.toLocaleString('en-PH')} groups. Narrow the filters to ${limit.toLocaleString('en-PH')} groups or fewer to download a CSV.`)
+    : '';
   const quantity = data.meta.filtered_quantity;
   const allPages = Number.isSafeInteger(quantity) && quantity >= 0
     ? `<p class="report-total"><strong>${quantity.toLocaleString('en-PH')}</strong> ${donations ? 'donation events' : 'units'} across all filtered pages</p>` : '';
@@ -24,7 +30,7 @@ export function reports({ data, params, section }) {
     ${allPages}
     <h2>This page · ${total} ${donations ? 'donation events' : 'units'}</h2>
     <dl>${[...groups].map(([state, count]) => `<div><dt>${e(state)}</dt><dd>${count}</dd></div>`).join('')}</dl>
-    <p>Counts cover the displayed groups. The CSV includes all pages for the applied filters.</p>
+    <p>Counts cover the displayed groups.${download ? ' The CSV includes all pages for the applied filters.' : ''}</p>
   </section>` : '';
   const dateField = donations ? 'Donation' : kind === 'expiry' ? 'Expiry' : 'Collection';
   const filters = `<form class="filters" data-filter-form="${section}">
@@ -39,9 +45,9 @@ export function reports({ data, params, section }) {
   </form>`;
   const rows = data.data.map(row => columns.map(key => e(row[key])));
   const pagination = pager({ ...data.meta, from: data.meta.from ?? (data.meta.current_page - 1) * 25 + 1 }, params, section, rows.length);
-  return heading('REPORTS', donations ? 'Assigned donation totals' : 'Inventory & expiry reports', data.scope, action('Download filtered CSV', 'report-export'))
+  return heading('REPORTS', donations ? 'Assigned donation totals' : 'Inventory & expiry reports', data.scope, download)
     + notice(`Generated ${timestamp(data.generated_at)}. ${dateField} dates in Philippine time apply to these results.`)
-    + wrap(filters + summary + (rows.length ? records(titles, rows, 'Filtered report aggregates')
+    + wrap(filters + exportHint + summary + (rows.length ? records(titles, rows, 'Filtered report aggregates')
       : `<div class="empty-state"><h2>${data.meta.total ? 'No groups on this page' : 'No matching report groups'}</h2><p>${data.meta.total ? 'Return to the first page to review the current results.' : 'Adjust the date range or reset the filters.'}</p></div>`) + pagination);
 }
 export function publications({ data }) {

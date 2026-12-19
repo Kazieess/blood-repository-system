@@ -173,12 +173,12 @@ class FoundationTest extends TestCase
     public function test_maximum_registry_page_batches_access_and_donation_queries(): void
     {
         $user = $this->staff();
-        Donor::factory()->count(51)->create(['created_by' => $user->id, 'updated_by' => $user->id]);
+        Donor::factory()->count(151)->create(['created_by' => $user->id, 'updated_by' => $user->id]);
         $this->actingAs($user, 'web');
         DB::enableQueryLog();
         try {
             $page = $this->getJson('/api/v1/donors?per_page=50')->assertOk()
-                ->assertJsonCount(50, 'data')->assertJsonPath('meta.total', 51);
+                ->assertJsonCount(50, 'data')->assertJsonPath('meta.total', 151);
             $reads = collect(DB::getQueryLog())->pluck('query');
             $this->assertCount(1, $reads->filter(fn ($sql) => str_contains($sql, 'donations')));
             $this->assertLessThanOrEqual(3, $reads->filter(fn ($sql) => str_contains($sql, 'donor_assignments'))->count());
@@ -186,7 +186,7 @@ class FoundationTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $last = $this->getJson('/api/v1/donors?per_page=50&page=2')->assertOk()->assertJsonCount(1, 'data');
+        $last = $this->getJson('/api/v1/donors?per_page=50&page=4')->assertOk()->assertJsonCount(1, 'data');
         $this->assertNotContains($last->json('data.0.id'), array_column($page->json('data'), 'id'));
     }
 

@@ -54,6 +54,27 @@ class ReportAvailabilityTest extends TestCase
         $this->getJson('/api/v1/reports/expiry?location=Missing')->assertOk()->assertJsonPath('meta.filtered_quantity', 0);
     }
 
+    public function test_large_inventory_stays_paginated_and_enforces_the_export_limit_by_group(): void
+    {
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $row = ['blood_type' => 'O+', 'location' => 'QA store', 'created_by' => $admin->id,
+            'collected_at' => now()->subDay(), 'expires_at' => now()->addDay(), 'creation_hash' => str_repeat('a', 64)];
+        foreach (array_chunk(range(1, 5001), 75) as $batch) {
+            BloodUnit::insert(array_map(fn ($i) => [...$row, 'id' => (string) Str::uuid(),
+                'creation_key' => (string) Str::uuid(), 'component' => 'Group '.$i, 'reference' => 'QA-'.$i], $batch));
+        }
+        $this->getJson('/api/v1/inventory?per_page=50&page=101')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 5001)->assertJsonPath('available_total', 0);
+        $path = '/api/v1/reports/inventory';
+        $this->getJson($path.'?page=201')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 5001)->assertJsonPath('meta.export_limit', 5000);
+        $this->postJson($path.'/export')->assertUnprocessable()->assertJsonMissingPath('csv');
+        BloodUnit::where('reference', 'QA-5001')->update(['component' => 'Group 1']);
+        $this->getJson($path)->assertOk()->assertJsonPath('meta.total', 5000)->assertJsonPath('meta.filtered_quantity', 5001);
+        $this->postJson($path.'/export')->assertOk()->assertJsonPath('row_count', 5000);
+    }
+
     public function test_reports_reconcile_filter_and_export_without_private_fields(): void
     {
         $admin = $this->staff();
