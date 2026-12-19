@@ -104,9 +104,12 @@ class InventoryAlertTest extends TestCase
             ->assertJsonPath('available_by_type.O+', 1);
         $this->transition($earlier, 'release', 2)->assertConflict();
         $this->getJson('/api/v1/inventory/'.$earlier['id'])->assertOk()
+            ->assertJsonPath('data.status', 'available')
+            ->assertJsonPath('data.stock_state', 'expired')
             ->assertJsonPath('data.allowed_actions', ['quarantine', 'spoil', 'discard']);
         $this->getJson('/api/v1/inventory?status=available')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.reference', 'QA-LATER');
-        $this->getJson('/api/v1/inventory?status=expired')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER');
+        $this->getJson('/api/v1/inventory?status=expired')->assertOk()->assertJsonPath('data.0.reference', 'QA-EARLIER')
+            ->assertJsonPath('data.0.stock_state', 'expired');
     }
 
     public function test_scoped_alerts_deduplicate_acknowledge_resolve_and_reopen(): void

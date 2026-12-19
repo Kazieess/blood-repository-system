@@ -35,6 +35,18 @@ test('inventory separates global stock shares from filtered records and flags ex
   assert.equal(render().match(/max="1" value="0"/g).length, 8);
 });
 
+test('inventory, unit and trace views never present expired or unverified stock as available', () => {
+  for (const state of ['expired', 'unverified']) {
+    const item = { id: '1', status: 'available', stock_state: state, expired: state === 'expired', history: [] };
+    const data = { data: [item], available_total: 0, meta: { current_page: 1, last_page: 1, total: 1 } };
+    const page = { donor: { name: 'QA' }, data, params: new URLSearchParams() };
+    for (const html of [view.inventory(page, false), view.trace(page), view.unit({ data: { data: item } }, false)]) {
+      assert.match(html, new RegExp('class="badge danger">' + view.titleCase(state) + '<'));
+      assert.doesNotMatch(html, /class="badge [^"]*">Available</);
+    }
+  }
+});
+
 test('released stock keeps its historical expiry date without a current expired-stock warning', () => {
   const item = { status: 'released', expired: true, allowed_actions: [], expires_at: '2026-11-09T00:00:00Z', history: [] };
   const detail = view.unit({ data: { data: item } }, true);

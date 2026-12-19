@@ -27,14 +27,31 @@ class InventoryController extends Controller
 
     private function present(BloodUnit $unit): array
     {
-        return ['id' => $unit->id, 'reference' => $unit->reference, 'blood_type' => $unit->blood_type, 'component' => $unit->component, 'location' => $unit->location, 'collected_at' => $unit->collected_at->toISOString(), 'expires_at' => $unit->expires_at->toISOString(), 'status' => $unit->status, 'expired' => $unit->expires_at->lessThanOrEqualTo(now()), 'verified_at' => $unit->verified_at?->toISOString(), 'version' => $unit->version, 'source_linked' => $unit->donation_id !== null];
+        $terminal = in_array($unit->status, ['released', 'discarded'], true);
+
+        return [
+            'id' => $unit->id,
+            'reference' => $unit->reference,
+            'blood_type' => $unit->blood_type,
+            'component' => $unit->component,
+            'location' => $unit->location,
+            'collected_at' => $unit->collected_at->toISOString(),
+            'expires_at' => $unit->expires_at->toISOString(),
+            'status' => $unit->status,
+            'stock_state' => $unit->stock_state,
+            'expired' => $terminal ? $unit->expires_at->lessThanOrEqualTo(now()) : $unit->stock_state === 'expired',
+            'verified_at' => $unit->verified_at?->toISOString(),
+            'version' => $unit->version,
+            'source_linked' => $unit->donation_id !== null,
+        ];
     }
 
     public function index(Request $request): JsonResponse
     {
         $this->permit($request);
         $input = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'blood_type' => ['nullable', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])], 'component' => ['nullable', 'string', 'max:80'], 'location' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['pending', 'available', 'quarantined', 'spoiled', 'released', 'discarded', 'expired'])], 'expires_before' => ['nullable', 'date'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:1,50']]);
-        $query = BloodUnit::query();
+        $at = now();
+        $query = BloodUnit::withStockState($at);
         foreach (['blood_type', 'component', 'location'] as $field) {
             if (isset($input[$field])) {
                 $query->where($field, $input[$field]);
@@ -44,9 +61,9 @@ class InventoryController extends Controller
             $query->where('reference', $input['q']);
         }
         if (($input['status'] ?? '') === 'available') {
-            $query->available();
+            $query->available($at);
         } elseif (($input['status'] ?? '') === 'expired') {
-            $query->where('expires_at', '<=', now())->whereNotIn('status', ['released', 'discarded']);
+            $query->where('expires_at', '<=', $at)->whereNotIn('status', ['released', 'discarded']);
         } elseif (! empty($input['status'])) {
             $query->where('status', $input['status']);
         }
@@ -55,7 +72,7 @@ class InventoryController extends Controller
         }
         $units = $query->orderBy('expires_at')->orderBy('id')->paginate($input['per_page'] ?? 10);
 
-        $available = BloodUnit::available()
+        $available = BloodUnit::available($at)
             ->selectRaw('blood_type, COUNT(*) as unit_count')
             ->groupBy('blood_type')
             ->pluck('unit_count', 'blood_type')
@@ -74,7 +91,7 @@ class InventoryController extends Controller
     public function show(Request $request, string $unit): JsonResponse
     {
         $this->permit($request);
-        $record = BloodUnit::findOrFail($unit);
+        $record = BloodUnit::withStockState()->findOrFail($unit);
 
         return response()->json(['data' => [...$this->present($record), 'allowed_actions' => $request->user()->hasPermission('inventory.write') ? $this->allowedActions($record) : [], 'history' => InventoryEvent::where('blood_unit_id', $unit)->orderByDesc('id')->get(['action', 'actor_id', 'reason', 'created_at'])]]);
     }
@@ -87,7 +104,7 @@ class InventoryController extends Controller
         $key = $request->header('Idempotency-Key');
         abort_unless(Str::isUuid($key), 422, 'A UUID registration key is required.');
         $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
-        $lookup = fn () => BloodUnit::where('created_by', $request->user()->id)->where('creation_key', $key)->first();
+        $lookup = fn () => BloodUnit::withStockState()->where('created_by', $request->user()->id)->where('creation_key', $key)->first();
         if ($record = $lookup()) {
             abort_unless(hash_equals($record->creation_hash, $hash), 409);
 
@@ -100,7 +117,7 @@ class InventoryController extends Controller
                 $this->event($request, $record, 'registered', $input['reason']);
                 $evaluator->evaluate();
 
-                return $record;
+                return BloodUnit::withStockState()->findOrFail($record->id);
             });
         } catch (QueryException $exception) {
             if ($record = $lookup()) {

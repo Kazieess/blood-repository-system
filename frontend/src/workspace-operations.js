@@ -10,6 +10,7 @@ import { releaseForecast } from './forecast-views.js';
 const get = (path, signal) => request('/api/v1' + path, { signal });
 const enc = encodeURIComponent;
 export const toInstant = value => new Date(`${value}${value.length === 16 ? ':00' : ''}+08:00`).toISOString();
+const referenceRules = String.raw`required maxlength="80" pattern="[A-Za-z0-9_\-]+" title="Use letters A–Z, numbers, underscores or hyphens."`;
 function confirmedSave({ kind, item }, body, result) {
   const data = result?.data;
   if (kind === 'assignment') {
@@ -280,11 +281,11 @@ export class WorkspaceOperations {
       this.open(item ? 'Update staff account' : 'Create staff account', fields, { kind: 'staff', item, state }, trigger); return;
     }
     if (op === 'donation-new' || op === 'donation-edit') {
-      const fields = (item ? `<p class="notice full">Documentary reference: ${e(item.reference)}. A voided event remains in history and cannot be reactivated.</p>` : view.input('reference', 'Unique documentary reference', '', 'text', 'required maxlength="80" pattern="[A-Za-z0-9_-]+"')) + view.input('donated_on', 'Actual donation date', item?.donated_on, 'date', 'required') + view.input('location', 'Collection location', item?.location, 'text', 'required minlength="2" maxlength="100"') + (item ? view.select('status', 'Recorded state', item.status === 'voided' ? ['voided'] : ['completed', 'voided'], item.status) + view.reason() : view.notice('This records a completed event from its documentary source. Check the reference before saving.'));
+      const fields = (item ? `<p class="notice full">Documentary reference: ${e(item.reference)}. A voided event remains in history and cannot be reactivated.</p>` : view.input('reference', 'Unique documentary reference', '', 'text', referenceRules)) + view.input('donated_on', 'Actual donation date', item?.donated_on, 'date', 'required') + view.input('location', 'Collection location', item?.location, 'text', 'required minlength="2" maxlength="100"') + (item ? view.select('status', 'Recorded state', item.status === 'voided' ? ['voided'] : ['completed', 'voided'], item.status) + view.reason() : view.notice('This records a completed event from its documentary source. Check the reference before saving.'));
       this.open(item ? 'Correct / void donation' : 'Record completed donation', fields, { kind: 'donation', item, state }, trigger); return;
     }
     if (op === 'unit-new') {
-      const fields = view.input('reference', 'Unique bag reference', '', 'text', 'required maxlength="80" pattern="[A-Za-z0-9_-]+"') + view.select('blood_type', 'Recorded blood type', [['', 'Choose blood type'], ...bloodTypes], '', 'required') + view.input('component', 'Approved component name', '', 'text', 'required minlength="2" maxlength="80"') + view.input('location', 'Storage location', '', 'text', 'required minlength="2" maxlength="100"') + view.input('collected_at', 'Collected (PHT)', '', 'datetime-local', 'required') + view.input('expires_at', 'Entered expiry (PHT)', '', 'datetime-local', 'required') + view.reason() + view.notice('One bag record represents one tracked unit. No component shelf life is calculated. New units remain pending verification.');
+      const fields = view.input('reference', 'Unique bag reference', '', 'text', referenceRules) + view.select('blood_type', 'Recorded blood type', [['', 'Choose blood type'], ...bloodTypes], '', 'required') + view.input('component', 'Approved component name', '', 'text', 'required minlength="2" maxlength="80"') + view.input('location', 'Storage location', '', 'text', 'required minlength="2" maxlength="100"') + view.input('collected_at', 'Collected (PHT)', '', 'datetime-local', 'required') + view.input('expires_at', 'Entered expiry (PHT)', '', 'datetime-local', 'required') + view.reason() + view.notice('One bag record represents one tracked unit. No component shelf life is calculated. New units remain pending verification.');
       this.open('Register inventory unit', fields, { kind: 'unit', state }, trigger); return;
     }
     if (op === 'unit-source') {
@@ -297,7 +298,7 @@ export class WorkspaceOperations {
       const confirmation = actions.includes('verify')
         ? view.checkbox('verification_confirmed', 'For verification: I confirm the approved verification has been recorded by authorized personnel.') : '';
       const choice = view.select('action', 'Authorized action', [['', 'Choose an action'], ...actions], '', 'required');
-      this.open('Record stock action', view.notice(`${unit.reference} · ${view.titleCase(unit.status)} · Version ${unit.version}`) + choice + confirmation + view.reason(), { kind: 'transition', item: unit, state }, trigger);
+      this.open('Record stock action', view.notice(`${unit.reference} · ${view.stockLabel(unit)} · Version ${unit.version}`) + choice + confirmation + view.reason(), { kind: 'transition', item: unit, state }, trigger);
     }
     if (op === 'assignment-new' || op === 'assignment-edit') {
       const directory = state.directory;

@@ -10,6 +10,7 @@ Object.defineProperty(globalThis, 'navigator', { value: browser.navigator, confi
 browser.scrollTo = () => {};
 const document = browser.document;
 let signedIn = false; let failList = false; let rejectLogin = false; let loseCreateReply = false; let lateResolve;
+let gatewayError = false; let wrongCorrection = false;
 const records = new Map(); const creations = new Map();
 const account = { name: 'Fictional Staff', email: 'staff@example.test', role: 'Red Cross Administrator', permissions: ['donors.read', 'donors.create', 'donors.update', 'donors.all', 'audit.read'] };
 const audit = [{ id: 1, actor: 'Fictional Staff', action: 'donor.corrected', subject_id: 'record-reference', reason: 'Fictional correction reason', changed_fields: ['municipality'], request_id: 'request-reference', created_at: '2026-11-06T18:30:00Z' }];
@@ -37,6 +38,7 @@ globalThis.fetch = async (path, options = {}) => {
   if (path === '/api/v1/donors' && options.method === 'POST') {
     assert.equal(options.headers['X-XSRF-TOKEN'], 'sample+token');
     const key = options.headers['Idempotency-Key']; assert.ok(key);
+    if (gatewayError) { gatewayError = false; return reply({ message: 'Gateway unavailable.' }, 502); }
     if (creations.has(key)) return reply({ data: creations.get(key) });
     const input = JSON.parse(options.body);
     const id = `00000000-0000-4000-8000-${String(records.size + 1).padStart(12, '0')}`;
@@ -50,6 +52,7 @@ globalThis.fetch = async (path, options = {}) => {
     if (!record) return reply({ message: 'Record not found.' }, 404);
     if (options.method === 'PATCH') {
       const input = JSON.parse(options.body);
+      if (wrongCorrection) { wrongCorrection = false; return reply({ data: { ...record, version: input.version + 1, id: '11111111-1111-4111-8111-111111111111' } }); }
       if (input.version !== record.version) return reply({ message: 'The record changed.' }, 409);
       Object.assign(record, input, { version: record.version + 1 });
     }
@@ -109,7 +112,12 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.equal(document.querySelector('[name="name"]').value, 'My corrected name');
   assert.equal(document.querySelector('[name="municipality"]').value, 'Hagonoy');
   assert.equal(document.querySelector('[name="version"]').value, '2');
+  wrongCorrection = true;
   submit('#server-donor'); submit('#server-donor'); await tick();
+  assert.equal(first.version, 2);
+  assert.match(document.querySelector('#server-donor .form-error').textContent, /correction was not confirmed/);
+  assert.equal(document.querySelector('#server-donor').dataset.stage, 'review');
+  submit('#server-donor'); await tick();
   assert.equal(first.version, 3); assert.equal(first.name, 'My corrected name'); assert.equal(first.municipality, 'Hagonoy');
   await go('donors'); click('[data-command="create"]');
   document.querySelector('[name="name"]').value = 'Unsaved entry'; click('[data-command="close"]');
@@ -131,6 +139,9 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   assert.equal(document.activeElement, document.querySelector('#review-heading'));
   loseCreateReply = true; submit('#server-donor'); await tick();
   assert.equal(records.size, 2); assert.match(document.querySelector('.form-error').textContent, /could not be confirmed/);
+  gatewayError = true; submit('#server-donor'); await tick();
+  assert.match(document.querySelector('.form-error').textContent, /Retry this unchanged entry/);
+  assert.equal(document.querySelector('#server-donor').dataset.stage, 'review');
   submit('#server-donor'); await waitForPage('Uncertain Save'); assert.equal(records.size, 2); assert.equal(creations.size, 2);
   await go('donors'); submit('[data-filter-form="donors"]', { q: 'Uncertain', blood_type: 'B+', per_page: '25' }); await waitForPage('1 matching record');
   assert.match(browser.location.hash, /blood_type=B%2B/); assert.equal(document.querySelector('[name="q"]').value, 'Uncertain');

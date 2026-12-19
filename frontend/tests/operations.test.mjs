@@ -83,6 +83,9 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.match(document.querySelector('#stock-alert-notice').textContent, /1 stock alert/);
   await go(`donations/${donorId}`);
   click('[data-op="donation-new"]'); fill('reference', 'QA-DOC-001'); fill('donated_on', '2026-11-01'); fill('location', 'Fictional collection');
+  const reference = document.querySelector('[name="reference"]');
+  assert.equal(new RegExp('^(?:' + reference.pattern + ')$', 'v').test('QA-DOC_001'), true);
+  assert.equal(new RegExp('^(?:' + reference.pattern + ')$', 'v').test('QA/DOC'), false);
   fill('location', '    '); await submit();
   assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
   assert.equal(document.activeElement.name, 'location');
@@ -137,6 +140,10 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.equal(document.querySelector('[name="action"] option[value="release"]'), null);
   fill('action', 'verify'); fill('reason', 'Authorized verification recorded');
   await submit(); assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
+  const confirmation = document.querySelector('[name="verification_confirmed"]');
+  assert.equal(document.activeElement, confirmation);
+  assert.equal(confirmation.getAttribute('aria-invalid'), 'true');
+  assert.match(document.getElementById(confirmation.getAttribute('aria-errormessage')).textContent, /Confirm the recorded verification/);
   document.querySelector('[name="verification_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
   await go(`assignments/${donorId}`); click('[data-op="assignment-new"]'); fill('user_id', '12'); document.querySelector('[name="grant_laboratory_read"]').checked = true; fill('reason', 'Assigned by Red Cross administrator'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.deepEqual(assignments[1].clinical_permissions, ['laboratory.read']);
