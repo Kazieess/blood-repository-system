@@ -42,6 +42,8 @@ List routes commonly return `data` plus `meta` for pagination. Use endpoint-spec
 
 ## Stock and filter behavior
 
+Report pages include `meta.export_limit` (currently 5,000 groups). Compare it with `meta.total`, the number of matching groups across all pages. A group can represent many units or donation events. For example, 5,001 units in 5,000 groups can be exported. Narrow the filters if there are more groups than the limit. The server rechecks the limit at export time. If you edit filters during CSV preparation, the workspace discards the earlier download. Apply the updated filters and download again.
+
 - Report responses use `meta.total` for the number of matching groups and `meta.filtered_quantity` for the sum across those groups. Inventory counts include all matching states. Donation events include voided events when present. Use the state breakdown to distinguish those from completed events. The page subtotal covers only the rows displayed.
 - Donor and staff search treats percent and underscore as literal characters. The search string `0` is a real filter.
 - SQLite snapshot creation checks the stored encrypted file before reporting completion. A retry with the same key checks its size and checksum. A missing or changed file returns HTTP 409. Investigate the run before creating a new backup. An isolated restore still requires its own integrity checks.

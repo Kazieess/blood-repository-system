@@ -198,10 +198,11 @@ export class WorkspaceOperations {
     const button = document.querySelector('main [data-op="report-export"]');
     if (!form || !button || !this.state) return true;
     const changed = [...new FormData(form)].some(([key, value]) =>
-      value.trim() !== (this.state.params.get(key) ?? (key === 'kind' ? 'inventory' : '')));
+      value.trim() !== (this.state.params.get(key) ?? (key === 'kind' ? 'inventory' : '')).trim());
     button.disabled = changed || button.hasAttribute('aria-busy');
     form.querySelector('[role="status"]').textContent = changed
-      ? 'Apply your changes to update results and enable CSV download.' : '';
+      ? 'Apply your changes to update results and enable CSV download.'
+      : button.hasAttribute('aria-busy') ? 'Preparing CSV for the applied filters…' : '';
     return !changed;
   }
   async command(trigger) {
@@ -245,9 +246,14 @@ export class WorkspaceOperations {
       if (trigger.disabled || !this.syncExport()) return;
       trigger.disabled = true;
       trigger.setAttribute('aria-busy', 'true');
+      this.syncExport();
       try {
         const result = await request('/api/v1/reports/' + enc(state.kind) + '/export?' + state.params, { method: 'POST', body: {} });
         if (this.state !== state || !this.context.user()) return;
+        if (!this.syncExport()) {
+          this.context.toast('Filters changed during export. Apply them before downloading a new CSV.');
+          return;
+        }
         if (typeof result?.csv !== 'string' || !result.csv.trim() || result.filename !== state.kind + '-report.csv'
             || !Number.isSafeInteger(result.row_count) || result.row_count < 0) {
           throw new ApiError('The report was incomplete. No file was downloaded.', 0);

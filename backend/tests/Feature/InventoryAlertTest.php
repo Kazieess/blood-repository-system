@@ -239,6 +239,33 @@ class InventoryAlertTest extends TestCase
         $this->assertLessThanOrEqual(2, count($receiptReads), 'Polling must not read acknowledgement rows separately for every displayed alert.');
     }
 
+    public function test_reconciliation_batches_receipts_and_preserves_acknowledgements(): void
+    {
+        $role = Role::firstOrCreate(['name' => 'Red Cross Personnel']);
+        $ids = User::factory()->count(50)->create(['role_id' => $role->id, 'active' => true])->modelKeys();
+        $rule = StockRule::create(['blood_type' => 'O+', 'component' => 'QA component', 'location' => 'QA store',
+            'threshold' => 1, 'recipient_ids' => [$ids[0]], 'active' => true, 'version' => 1]);
+        $evaluator = app(StockEvaluator::class);
+        $evaluator->evaluate();
+        $receipt = AlertReceipt::sole();
+        $receipt->update(['acknowledged_at' => now()]);
+        $rule->update(['recipient_ids' => $ids]);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $evaluator->evaluate();
+            $queries = collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'alert_receipts'));
+            $this->assertCount(2, $queries, 'One receipt lookup and one insert for all missing recipients.');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $evaluator->evaluate();
+        $this->assertDatabaseCount('alert_receipts', 50);
+        $this->assertNotNull($receipt->fresh()->acknowledged_at);
+        $this->assertSame(49, AlertReceipt::whereNull('acknowledged_at')->count());
+    }
+
     public function test_rule_recipient_validation_batches_users_and_rejects_ineligible_accounts(): void
     {
         $admin = $this->staff();

@@ -85,6 +85,31 @@ test('late report export cannot download after navigating away', async () => {
   } finally { URL.createObjectURL = original; await browser.close(); }
 });
 
+test('editing filters during CSV preparation prevents a stale download', async () => {
+  const { browser, operations, notices } = setup();
+  const main = browser.document.querySelector('main');
+  main.innerHTML = '<button data-op="report-export">Download</button><form data-filter-form="reports"><input name="location" value="QA"><span role="status"></span></form>';
+  operations.state = { kind: 'inventory', params: new URLSearchParams('location=QA'), data: { data: [] } };
+  const button = main.querySelector('button');
+  let finish;
+  globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+  const original = URL.createObjectURL;
+  URL.createObjectURL = () => assert.fail('The previous filter selection must not be downloaded');
+  try {
+    const pending = operations.command(button);
+    assert.match(main.textContent, /Preparing CSV/);
+    main.querySelector('input').value = 'Other';
+    finish(response({ csv: 'units\n4', filename: 'inventory-report.csv', row_count: 1 }));
+    await pending;
+    assert.match(notices.at(-1), /Filters changed/);
+    assert.equal(button.disabled, true);
+    assert.equal(button.hasAttribute('aria-busy'), false);
+    main.querySelector('input').value = 'QA';
+    assert.equal(operations.syncExport(), true);
+    assert.equal(button.disabled, false);
+  } finally { URL.createObjectURL = original; await browser.close(); }
+});
+
 test('incomplete reports and unconfirmed alert actions never announce success', async () => {
   const { browser, operations, notices } = setup();
   const trigger = browser.document.createElement('button');

@@ -14,13 +14,13 @@ class StockEvaluator
 {
     public function evaluate(): void
     {
-        StockRule::orderBy('id')->each(function ($item): void {
+        StockRule::select('id')->eachById(function ($item): void {
             DB::transaction(function () use ($item): void {
                 $rule = StockRule::whereKey($item->id)->lockForUpdate()->firstOrFail();
                 StockRule::whereKey($rule->id)->update(['updated_at' => now()]);
                 $count = BloodUnit::available()->where('blood_type', $rule->blood_type)->where('component', $rule->component)->where('location', $rule->location)->count();
                 $condition = $count === 0 ? 'out_of_stock' : 'low_stock';
-                $open = StockAlert::where('open_rule_id', $rule->id)->first();
+                $open = StockAlert::where('open_rule_id', $rule->id)->lockForUpdate()->first();
                 if (! $rule->active || $count > $rule->threshold) {
                     if ($open) {
                         $open->update(['open' => false, 'open_rule_id' => null, 'resolved_at' => now(), 'available_count' => $count]);
@@ -38,8 +38,14 @@ class StockEvaluator
                     }
                     $open->update(['condition' => $condition, 'available_count' => $count]);
                 }
-                foreach ($rule->recipient_ids as $recipient) {
-                    AlertReceipt::firstOrCreate(['stock_alert_id' => $open->id, 'user_id' => $recipient]);
+                // The rule and alert are locked. Keep existing acknowledgements intact.
+                $existing = AlertReceipt::where('stock_alert_id', $open->id)
+                    ->whereIn('user_id', $rule->recipient_ids)->lockForUpdate()->pluck('user_id')->all();
+                $missing = array_diff($rule->recipient_ids, $existing);
+                if ($missing) {
+                    AlertReceipt::insert(array_map(fn ($recipient) => [
+                        'stock_alert_id' => $open->id, 'user_id' => $recipient,
+                    ], array_values($missing)));
                 }
             });
         });

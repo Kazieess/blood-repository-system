@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
 {
+    private const EXPORT_LIMIT = 5000;
+
     private function query(Request $request, string $kind): Builder
     {
         abort_unless(in_array($kind, ['inventory', 'expiry', 'donations'], true), 404);
@@ -56,6 +58,7 @@ class ReportController extends Controller
             'meta' => [
                 'total' => $rows->total(),
                 'filtered_quantity' => (int) $summary->quantity,
+                'export_limit' => self::EXPORT_LIMIT,
                 'current_page' => $rows->currentPage(),
                 'last_page' => $rows->lastPage(),
                 'from' => $rows->firstItem(),
@@ -67,8 +70,8 @@ class ReportController extends Controller
 
     public function export(Request $request, string $kind): JsonResponse
     {
-        $rows = $this->query($request, $kind)->limit(5001)->get()->map->toArray();
-        abort_if($rows->count() > 5000, 422, 'Narrow the export filters.');
+        $rows = $this->query($request, $kind)->limit(self::EXPORT_LIMIT + 1)->get()->map->toArray();
+        abort_if($rows->count() > self::EXPORT_LIMIT, 422, 'Narrow the export filters.');
         $headers = $kind === 'donations' ? ['donated_on', 'status', 'units'] : ['blood_type', 'component', 'location', 'stock_state', 'units'];
         $stream = fopen('php://temp', 'w+');
         fputcsv($stream, $headers, ',', '"', '');
