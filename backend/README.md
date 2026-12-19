@@ -32,7 +32,7 @@ The supplied .env.example documents local settings and MySQL variables. Producti
 
 ## Runtime and dependencies
 
-XAMPP was left unchanged. The verified portable runtime is in ../.tools/php84 and is ignored by Git. On another computer use PHP 8.3+ with curl, fileinfo, mbstring, OpenSSL, PDO MySQL, PDO SQLite, SQLite3 and ZIP extensions. Composer uses its lockfile; do not install with XAMPP PHP 8.2.
+XAMPP was left unchanged. The verified portable runtime is in ../.tools/php84 and is ignored by Git. The locked Composer packages require PHP 8.4.1 or later. Use PHP 8.4.27 to match CI, with curl, fileinfo, mbstring, OpenSSL, PDO MySQL, PDO SQLite, SQLite3 and ZIP extensions. XAMPP PHP 8.2 cannot install these packages.
 
 This machine had a pre-existing COMPOSER environment variable pointing at a system directory. For dependency commands from backend, override it only in the current shell:
 

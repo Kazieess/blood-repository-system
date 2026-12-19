@@ -7,13 +7,13 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimePath = Join-Path $projectRoot '.tools/php84/php.exe'
 if (-not (Test-Path -LiteralPath $runtimePath)) {
     $runtimeCommand = Get-Command php -ErrorAction SilentlyContinue
-    if (-not $runtimeCommand) { throw 'PHP 8.3+ is required. See backend/README.md.' }
+    if (-not $runtimeCommand) { throw 'PHP 8.4.1+ is required. See backend/README.md.' }
     $runtimePath = $runtimeCommand.Source
 }
 $runtimeDetails = @(& $runtimePath -r 'echo PHP_VERSION_ID, PHP_EOL; echo implode(PHP_EOL, get_loaded_extensions());')
 if ($LASTEXITCODE -ne 0 -or $runtimeDetails.Count -eq 0) { throw 'PHP could not start. Check the configured runtime.' }
 $runtimeVersion = $runtimeDetails[0]
-if ([int]$runtimeVersion -lt 80300) { throw 'Laravel 13 requires PHP 8.3+. Use the workspace portable runtime or install a supported PHP version.' }
+if ([int]$runtimeVersion -lt 80401) { throw 'The locked Composer dependencies require PHP 8.4.1+. Use the workspace portable runtime or install a supported PHP version.' }
 $backendPath = Join-Path $projectRoot 'backend'
 Push-Location -LiteralPath $backendPath
 try {
