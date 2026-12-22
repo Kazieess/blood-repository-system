@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\StockEvaluator;
+use App\Actions\TextBee;
 use App\Http\Controllers\Controller;
 use App\Models\AlertReceipt;
 use App\Models\AuditLog;
@@ -61,7 +62,7 @@ class StockAlertController extends Controller
         return response()->json(['data' => $record]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, TextBee $gateway): JsonResponse
     {
         abort_unless($request->user()->hasPermission('inventory.read'), 403);
         $request->validate(['page' => ['nullable', 'integer', 'min:1'], 'summary' => ['sometimes', 'boolean']]);
@@ -82,36 +83,77 @@ class StockAlertController extends Controller
                 'stock_alerts.open', 'stock_alerts.resolved_at', 'stock_alerts.updated_at',
                 'stock_rules.blood_type', 'stock_rules.component', 'stock_rules.location', 'stock_rules.threshold']);
         $receipts = AlertReceipt::where('user_id', $recipient)->whereIn('stock_alert_id', $records->getCollection()->modelKeys())
-            ->pluck('acknowledged_at', 'stock_alert_id');
+            ->get()->keyBy('stock_alert_id');
         $data = $records->getCollection()->map(function ($alert) use ($receipts): array {
-            return [...$alert->toArray(), 'acknowledged_at' => $receipts->get($alert->id)];
+            $receipt = $receipts->get($alert->id);
+
+            return [...$alert->toArray(), 'acknowledged_at' => $receipt?->acknowledged_at, 'sms_status' => $receipt?->sms_status];
         });
 
-        return response()->json(['data' => $data, 'meta' => ['total' => $records->total(), 'current_page' => $records->currentPage(), 'last_page' => $records->lastPage()], 'configured_scopes' => $assigned->count(), 'unacknowledged_open_count' => $unacknowledged]);
+        return response()->json(['data' => $data, 'sms_enabled' => $gateway->enabledFor($request->user()), 'meta' => ['total' => $records->total(), 'current_page' => $records->currentPage(), 'last_page' => $records->lastPage()], 'configured_scopes' => $assigned->count(), 'unacknowledged_open_count' => $unacknowledged]);
     }
 
     public function acknowledge(Request $request, int $alert): JsonResponse
     {
         abort_unless($request->user()->hasPermission('inventory.read'), 403);
         $input = $request->validate(['condition' => ['sometimes', Rule::in(['low_stock', 'out_of_stock'])]]);
-        $ruleId = StockAlert::findOrFail($alert)->stock_rule_id;
-        DB::transaction(function () use ($request, $alert, $ruleId, $input): void {
-            $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
-            abort_unless($actor->active && $actor->session_version === (int) $request->session()->get('account_session_version', 1), 401);
-            abort_unless($actor->hasPermission('inventory.read'), 403);
-            $rule = StockRule::whereKey($ruleId)->lockForUpdate()->firstOrFail();
-            abort_unless($rule->active && in_array($actor->id, $rule->recipient_ids, true), 404);
-            $record = StockAlert::whereKey($alert)->lockForUpdate()->firstOrFail();
-            abort_unless($record->open && ($input['condition'] ?? $record->condition) === $record->condition, 409, 'The alert changed. Review its current condition.');
-            $receipt = AlertReceipt::firstOrNew(['stock_alert_id' => $record->id, 'user_id' => $actor->id]);
+        DB::transaction(function () use ($request, $alert, $input): void {
+            [, $receipt] = $this->lockRecipient($request, $alert, $input['condition'] ?? null);
             if ($receipt->acknowledged_at !== null) {
                 return;
             }
             $receipt->fill(['acknowledged_at' => now()])->save();
-            AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.alert.acknowledged', 'subject_id' => (string) $record->id, 'changed_fields' => ['acknowledged_at'], 'request_id' => $request->attributes->get('request_id')]);
+            AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.alert.acknowledged', 'subject_id' => (string) $alert, 'changed_fields' => ['acknowledged_at'], 'request_id' => $request->attributes->get('request_id')]);
         });
 
         return response()->json(['data' => ['acknowledged' => true]]);
+    }
+
+    public function sms(Request $request, int $alert, TextBee $gateway): JsonResponse
+    {
+        abort_unless($gateway->enabledFor($request->user()), 403);
+        $input = $request->validate(['condition' => ['required', Rule::in(['low_stock', 'out_of_stock'])]]);
+        abort_if(array_diff(array_keys($request->all()), ['condition']) !== [], 422);
+
+        [$actor, $receipt] = DB::transaction(function () use ($request, $alert, $input, $gateway): array {
+            [$actor, $receipt] = $this->lockRecipient($request, $alert, $input['condition']);
+            abort_unless($gateway->enabledFor($actor), 403);
+            abort_if($receipt->acknowledged_at !== null || ! in_array($receipt->sms_status, [null, 'rejected', 'quota'], true), 409);
+            $receipt->fill(['sms_status' => 'pending'])->save();
+            $this->auditSms($request, $alert, 'requested');
+
+            return [$actor, $receipt];
+        });
+
+        $status = $gateway->sendReminder($actor);
+        DB::transaction(function () use ($request, $receipt, $alert, $status): void {
+            $receipt->update(['sms_status' => $status]);
+            $this->auditSms($request, $alert, $status);
+        });
+
+        return response()->json(['data' => ['sms_status' => $status]]);
+    }
+
+    private function auditSms(Request $request, int $alert, string $status): void
+    {
+        AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.sms.'.$status,
+            'subject_id' => (string) $alert, 'changed_fields' => ['sms_status'],
+            'request_id' => $request->attributes->get('request_id')]);
+    }
+
+    /** @return array{User, AlertReceipt} */
+    private function lockRecipient(Request $request, int $alert, ?string $condition): array
+    {
+        $ruleId = StockAlert::findOrFail($alert)->stock_rule_id;
+        $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+        abort_unless($actor->active && $actor->session_version === (int) $request->session()->get('account_session_version', 1), 401);
+        abort_unless($actor->hasPermission('inventory.read'), 403);
+        $rule = StockRule::whereKey($ruleId)->lockForUpdate()->firstOrFail();
+        abort_unless($rule->active && in_array($actor->id, $rule->recipient_ids, true), 404);
+        $record = StockAlert::whereKey($alert)->lockForUpdate()->firstOrFail();
+        abort_unless($record->open && ($condition ?? $record->condition) === $record->condition, 409, 'The alert changed. Review its current condition.');
+
+        return [$actor, AlertReceipt::firstOrNew(['stock_alert_id' => $alert, 'user_id' => $actor->id])];
     }
 
     public function reconcile(Request $request, StockEvaluator $evaluator): JsonResponse

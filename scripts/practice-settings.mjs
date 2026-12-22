@@ -32,7 +32,7 @@ function daysAgo(n) {
   return day.toISOString().slice(0, 10);
 }
 const env = {
-  ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_URL: 'http://127.0.0.1:8012',
+  ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_URL: 'http://127.0.0.1:8012', TEXTBEE_ENABLED: 'false',
   APP_CONFIG_CACHE: join(scratch, 'config.php'), APP_KEY: 'base64:' + randomBytes(32).toString('base64'),
   DB_CONNECTION: 'sqlite', DB_DATABASE: database, DB_URL: '', LARAVEL_STORAGE_PATH: storage,
   SESSION_DRIVER: 'database', SESSION_COOKIE: 'repository_rehearsal', SESSION_SECURE_COOKIE: 'false', SESSION_DOMAIN: '',

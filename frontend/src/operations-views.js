@@ -103,9 +103,26 @@ export function assignments(state) {
   const staff = state.directory.staff;
   return `<a class="back-link" href="#/assignments">Back to assignment queue</a>${heading('RECORD ACCESS', 'Staff assignments', id, action('Assign staff', 'assignment-new', '', true))}${notice('Ordinary assignment grants permitted donor and donation access. Clinical read, write and review grants are separate. Revocation applies to subsequent requests.')}${wrap(records(['Staff', 'State', 'Clinical grants', 'Manage'], data.data.map(row => [e(staff.find(person => person.id === row.user_id)?.name ?? `Staff ${row.user_id}`), row.active ? 'Active' : 'Revoked', e(row.clinical_permissions?.join(', ') || 'None'), action(row.active ? 'Edit / revoke' : 'Edit / restore', 'assignment-edit', row.user_id)]), 'Donor access assignments'))}`;
 }
+export const smsFeedback = {
+  queued: 'SMS queued. Check TextBee for delivery.',
+  pending: 'SMS requested. Check TextBee before taking further action.',
+  unknown: 'SMS status unknown. Check TextBee for delivery.',
+  quota: 'TextBee limit reached. Try after the quota resets.',
+  rejected: 'SMS unavailable. Check the TextBee key and device before retrying.'
+};
+
+function alertActions(row, enabled) {
+  if (!row.open) return row.acknowledged_at ? `Acknowledged ${e(timestamp(row.acknowledged_at))}` : 'Resolved';
+  const status = row.sms_status;
+  const note = status ? `<small class="cell-note">${e(smsFeedback[status] || smsFeedback.unknown)}</small>` : '';
+  if (row.acknowledged_at) return `Acknowledged ${e(timestamp(row.acknowledged_at))}${note}`;
+  const canText = enabled === true && (!status || ['quota', 'rejected'].includes(status));
+  return `<div class="ops-actions">${action('Acknowledge', 'acknowledge', row.id)}${canText ? action('Text me', 'sms', row.id) : ''}</div>${note}`;
+}
+
 export function alerts(state, canManage) {
   const { data, params } = state;
-  return `${heading('STAFF AWARENESS', 'Stock alerts', `${data.configured_scopes} active stock scopes include your account.`, canManage ? '<a class="button secondary" href="#/stock-rules">Configure rules</a>' + action('Reconcile now', 'reconcile') : '')}${notice('Alerts use configured thresholds and verified usable stock. Acknowledgement records awareness; it does not resolve a shortage. The scheduler also evaluates expiry.')}${wrap(records(['Scope', 'Condition', 'Available / threshold', 'Updated', 'Awareness'], data.data.map(row => [`${e(row.blood_type)} · ${e(row.component)}<small class="cell-note">${e(row.location)}</small>`, `${e(titleCase(row.condition))} · ${row.open ? 'Open' : 'Resolved'}`, `${row.available_count} / ${row.threshold}`, e(timestamp(row.updated_at)), row.acknowledged_at ? `Acknowledged ${e(timestamp(row.acknowledged_at))}` : row.open ? action('Acknowledge', 'acknowledge', row.id) : 'Resolved']), 'Recipient-scoped shortage alerts') + paging(data, params, 'alerts'))}`;
+  return `${heading('STAFF AWARENESS', 'Stock alerts', `${data.configured_scopes} active stock scopes include your account.`, canManage ? '<a class="button secondary" href="#/stock-rules">Configure rules</a>' + action('Reconcile now', 'reconcile') : '')}${notice('Alerts use configured thresholds and verified usable stock. Acknowledgement records awareness; it does not resolve a shortage. The scheduler also evaluates expiry.')}${wrap(records(['Scope', 'Condition', 'Available / threshold', 'Updated', 'Awareness'], data.data.map(row => [`${e(row.blood_type)} · ${e(row.component)}<small class="cell-note">${e(row.location)}</small>`, `${e(titleCase(row.condition))} · ${row.open ? 'Open' : 'Resolved'}`, `${row.available_count} / ${row.threshold}`, e(timestamp(row.updated_at)), alertActions(row, data.sms_enabled)]), 'Recipient-scoped shortage alerts') + paging(data, params, 'alerts'))}`;
 }
 export function stockRules(state) {
   const { data, params } = state;
