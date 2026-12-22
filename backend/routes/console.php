@@ -1,9 +1,11 @@
 <?php
 
-use App\Support\RepositoryConfiguration;
 use App\Actions\BackupStore;
 use App\Actions\StockEvaluator;
+use App\Actions\TextBee;
 use App\Models\BackupRun;
+use App\Models\User;
+use App\Support\RepositoryConfiguration;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -13,6 +15,23 @@ use Illuminate\Support\Str;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('sms:check', function (TextBee $gateway): int {
+    if (! $gateway->configured()) {
+        $this->error('Check APP_ENV=local, TEXTBEE_ENABLED=true, API key, device ID, staff email and +639 number.');
+
+        return 1;
+    }
+    $user = User::where('email', config('services.textbee.email'))->first();
+    if (! $user || ! $gateway->enabledFor($user)) {
+        $this->error('The configured staff account needs active inventory access.');
+
+        return 1;
+    }
+    $this->info('Local settings and account checked. TextBee credentials and number ownership are unverified. No SMS sent.');
+
+    return 0;
+})->purpose('Check local SMS configuration without contacting TextBee');
 
 Artisan::command('stock:evaluate', function (): int {
     try {

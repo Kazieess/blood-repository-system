@@ -20,6 +20,7 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   const staff = [{ id: 11, name: 'Fictional QA Staff' }, { id: 12, name: 'Fictional QA Reviewer' }];
   const assignments = [{ user_id: 11, active: true, clinical_permissions: grants, version: 1 }];
   let signedIn = true; let loseReply = true; let alertUnread = 1;
+  let smsStatus = null;
   let rejectLocation;
   let incompleteReply = true;
   const reply = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,7 +35,8 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
     if (route === '/api/v1/auth/logout') { signedIn = false; return reply(null, 204); }
     if (route === '/api/v1/donors') return reply(collection([donor]));
     if (route === '/api/v1/audit-logs') return reply(collection([]));
-    if (route === '/api/v1/stock-alerts') return reply({ ...collection([{ id: 1, blood_type: 'O+', component: 'Fictional component', location: 'Fictional store', condition: 'low_stock', available_count: 1, threshold: 2, open: true, acknowledged_at: alertUnread ? null : '2026-11-09T00:00:00Z', updated_at: '2026-11-09T00:00:00Z' }]), configured_scopes: 1, unacknowledged_open_count: alertUnread });
+    if (route === '/api/v1/stock-alerts') return reply({ ...collection([{ id: 1, sms_status: smsStatus, blood_type: 'O+', component: 'Fictional component', location: 'Fictional store', condition: 'low_stock', available_count: 1, threshold: 2, open: true, acknowledged_at: alertUnread ? null : '2026-11-09T00:00:00Z', updated_at: '2026-11-09T00:00:00Z' }]), sms_enabled: true, configured_scopes: 1, unacknowledged_open_count: alertUnread });
+    if (route === '/api/v1/stock-alerts/1/sms') { smsStatus = 'queued'; return reply({ data: { sms_status: smsStatus } }); }
     if (route === '/api/v1/stock-alerts/1/acknowledge') { alertUnread = 0; return reply({ data: { acknowledged: true } }); }
     if (route === `/api/v1/donors/${donorId}`) return reply({ data: donor });
     if (route === `/api/v1/donors/${donorId}/donations`) {
@@ -198,7 +200,16 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   catalog[0] = originalCatalog;
   catalog[0].active = false; click('[data-command="account"]'); click('[data-command="refresh-session"]'); await waitFor(() => document.querySelector('[data-op="clinical-edit"]') && !document.querySelector('#record-dialog').open);
   click('[data-op="clinical-edit"]'); assert.equal(document.querySelector('#record-dialog').open, false); assert.match(document.querySelector('#toast-message').textContent, /retired result fields/);
-  await go('alerts'); click('[data-op="acknowledge"]'); await waitFor(() => document.querySelector('#stock-alert-notice').hidden); assert.equal(alertUnread, 0);
+  await go('alerts');
+  browser.confirm = () => false;
+  click('[data-op="sms"]');
+  assert.equal(writes.some(write => write.route.endsWith('/sms')), false);
+  browser.confirm = () => true;
+  click('[data-op="sms"]');
+  await waitFor(() => document.querySelector('.cell-note') && document.body.textContent.includes('SMS queued') && !document.querySelector('[data-op="sms"]'));
+  assert.deepEqual(writes.find(write => write.route.endsWith('/sms')).body, { condition: 'low_stock' });
+  assert.equal(alertUnread, 1);
+  click('[data-op="acknowledge"]'); await waitFor(() => document.querySelector('#stock-alert-notice').hidden); assert.equal(alertUnread, 0);
   assert.deepEqual(writes.find(write => write.route.endsWith('/acknowledge')).body, { condition: 'low_stock' });
   await go('backups'); click('[data-op="backup-new"]'); fill('reason', 'Fictional recovery rehearsal'); await submit(); assert.equal(backups.length, 0); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   click('[data-op="backup-restore"]'); document.querySelector('[name="isolated_copy_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);

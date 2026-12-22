@@ -10,7 +10,7 @@ For your solo presentation, use the isolated local workspace. For an approved ho
 | --- | --- | --- |
 | Hosting | AWS EC2 running Nginx and PHP 8.4 FPM, with private Amazon RDS for MySQL 8.4 | Keeps the existing Laravel and frontend folders together, supports scheduled commands and separates database recovery from the app server. EC2 still needs patching, monitoring and an operator. A single app server can go down. [EC2 and RDS networking](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/ec2-rds-connect.html) · [MySQL versions](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html) |
 | Staff password recovery | Amazon SES via authenticated SMTP | Fits the existing direct SMTP check. Requires a verified sender, DNS management and regional SMTP credentials. [SES setup](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html) |
-| Philippine SMS | Semaphore, after approval and implementation | Local pricing, sender registration and message status lookup. The current system has in-app staff alerts only. [API](https://semaphore.co/docs) · [Sender and status FAQ](https://www.semaphore.co/faq) |
+| Philippine SMS | [TextBee](https://textbee.dev/docs/getting-started) for local student testing | One paired Android phone, one staff account and manual confirmation. Your mobile plan can charge for each text. Production messaging still requires approval. |
 
 Singapore (`ap-southeast-1`) is a candidate for evaluation. Obtain written approval for the provider, processing region, backup locations, data handling, authorized access and ongoing costs before placing any real records there. If the chapter needs Philippine-only processing, pause this region choice and obtain an approved alternative. If there is no server operator, keep the presentation local while selecting managed operations.
 
@@ -114,14 +114,35 @@ REPOSITORY_PASSWORD_RESET_EMAIL=true
 5. In the [SES sandbox](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html), use a verified test recipient. Open `/recovery`, request a reset, verify the exact HTTPS host and intact URL fragment, redeem once, reject reuse and sign in with the new password. Check that an unknown email receives the same on-screen response. Never screenshot reset links.
 6. Request SES production access only after approval. Monitor failed mail by request reference. A generic browser response protects account privacy and cannot be used as proof of delivery. If delivery fails, disable the flag, refresh configuration and use the approved administrator escalation procedure. Agree on that procedure before releasing the service.
 
-## 4. Plan SMS without switching it on
+## 4. TextBee for a local student project
 
-There is no live SMS adapter or approved recipient phone directory. Adding an API key alone will not enable SMS. Do not reuse public facility numbers or donor details as staff contact records.
+Use the normal local workspace on port 8000 with fictional records. Practice mode and production disable this feature. No automatic sends, donor messages or public phone directory. Keep your phone and API key private, including during screen recordings.
 
-1. Obtain written approval for purpose, sender, recipients, consent or other applicable authority, wording, allowed hours, costs, opt-out handling and retention. Submit the actual proposed sender and sample to [Semaphore](https://www.semaphore.co/faq).
-2. After approval implement a server-only gateway behind the existing alert workflow. Store its secret outside source control. Queue after commit and keep delivery failures independent of inventory saves. Use one delivery record per approved event and recipient, bounded retries and reconciliation of uncertain sends before retrying.
-3. Use the [messages API](https://semaphore.co/docs). Record only the approved provider reference and minimal delivery metadata. Never log request URLs with keys, phone numbers or message content. The provider's sent status indicates network handoff. It does not confirm that a person read the message.
-4. Test first with a fake transport confined to tests. Then use one approved test handset and a capped budget. Verify duplicates, timeout, insufficient credit, invalid number, failure reporting and the off switch. Keep in-app alerts usable when SMS is off. Do not send medical details.
+1. Verify your TextBee email. In the [dashboard](https://textbee.dev/dashboard), confirm the paired Android device is online under **Devices**. Copy its device ID. Generate a key under **API Keys**. Check SMS permissions, default SIM and [plan limits](https://textbee.dev/pricing). The recipient can see the sending SIM number.
+2. In VS Code edit only the ignored `backend/.env`. Replace the placeholders below. Use the exact staff sign-in email and your own mobile number, replacing the leading 0 of 09 with +63. Verify the number yourself. This mapping is for one consenting staff member.
+
+```dotenv
+TEXTBEE_ENABLED=true
+TEXTBEE_API_KEY="your-key"
+TEXTBEE_DEVICE_ID="your-24-character-device-id"
+TEXTBEE_STAFF_EMAIL="your-staff-login@example.test"
+TEXTBEE_PHONE="+639XXXXXXXXX"
+```
+
+3. Stop the local server. For portable Windows PHP without a CA store, set `curl.cainfo` in `.tools/php84/php.ini` to an existing trusted CA bundle such as `"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"`. Keep TLS verification enabled. From the project root run these commands against your local development database. The offline check validates configuration and inventory access only.
+
+```powershell
+& ".\.tools\php84\php.exe" backend/artisan config:clear
+& ".\.tools\php84\php.exe" backend/artisan migrate
+& ".\.tools\php84\php.exe" backend/artisan sms:check
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\backend.ps1" -Action serve
+```
+
+4. Open [Stock alerts](http://127.0.0.1:8000/workspace#/alerts). A Red Cross Administrator can use **Configure rules** to assign the configured account to a fictional test scope. Sign in as that recipient. Choose an open, unacknowledged alert. **Text me** asks for confirmation. Cancel first to verify the workflow. Confirm only when ready for one real text.
+5. Check TextBee and the receiving handset. [Queued](https://textbee.dev/docs/sending-sms/sending-sms) means the gateway accepted the request. Check the device and network if delivery is delayed. For pending or unknown, check TextBee before taking action. Resending is blocked for that staff member and alert, even if its condition changes. Only explicit rejection or a quota limit allows a new manual attempt. Acknowledge separately.
+6. Set `TEXTBEE_ENABLED=false`, clear the config cache and restart after testing. Rotate any exposed key. Disabling future requests cannot recall a queued SMS.
+
+The provider receives the number, device ID and a generic reminder with no donor or inventory details. Keep operational use deferred until the owner approves recipients, consent, costs, retention, wording, opt-out handling and delivery monitoring.
 
 ## 5. Release and rollback checklist
 

@@ -14,6 +14,14 @@ return [
     |
     */
 
+    'textbee' => [
+        'enabled' => env('TEXTBEE_ENABLED', false),
+        'key' => env('TEXTBEE_API_KEY'),
+        'device' => env('TEXTBEE_DEVICE_ID'),
+        'email' => env('TEXTBEE_STAFF_EMAIL'),
+        'phone' => env('TEXTBEE_PHONE'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

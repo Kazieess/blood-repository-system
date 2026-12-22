@@ -75,6 +75,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::get('/stock-alerts', [StockAlertController::class, 'index']);
         Route::post('/stock-alerts/reconcile', [StockAlertController::class, 'reconcile']);
         Route::post('/stock-alerts/{alert}/acknowledge', [StockAlertController::class, 'acknowledge'])->whereNumber('alert');
+        Route::post('/stock-alerts/{alert}/sms', [StockAlertController::class, 'sms'])->whereNumber('alert')->middleware('throttle:5,1');
         Route::get('/clinical-catalog', [ClinicalController::class, 'catalog']);
         Route::post('/clinical-catalog', [ClinicalController::class, 'saveCatalog']);
         Route::get('/donors/{donor}/clinical/{category}', [ClinicalController::class, 'index'])->whereUuid('donor');

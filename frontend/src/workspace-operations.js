@@ -223,25 +223,28 @@ export class WorkspaceOperations {
       return;
     }
     if (op === 'back') { this.entryStep(this.context.dialog.querySelector('form')); return; }
-    if (op === 'reconcile' || op === 'acknowledge') {
+    if (['reconcile', 'acknowledge', 'sms'].includes(op)) {
       const active = this.state;
-      if (!active) return;
+      if (!active || trigger.disabled) return;
+      if (op === 'sms' && !window.confirm('Send a stock reminder via TextBee to your configured mobile number? Your paired SIM may be charged. This leaves the alert unacknowledged.')) return;
       trigger.disabled = true; trigger.setAttribute('aria-busy', 'true');
-      const body = op === 'acknowledge' ? { condition: this.record(trigger.dataset.id).condition } : {};
+      const body = op !== 'reconcile' ? { condition: this.record(trigger.dataset.id).condition } : {};
       try {
-        const result = await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/acknowledge`), { method: 'POST', body });
+        const result = await request('/api/v1' + (op === 'reconcile' ? '/stock-alerts/reconcile' : `/stock-alerts/${enc(trigger.dataset.id)}/${op}`), { method: 'POST', body });
         if (active !== this.state || !this.context.user()) return;
-        const confirmed = op === 'acknowledge' ? result?.data?.acknowledged === true
-          : Number.isFinite(Date.parse(result?.data?.reconciled_at));
-        if (!confirmed) throw new ApiError('The alert update was not confirmed. Refresh alerts before trying again.', 0);
+        const message = op === 'sms' ? view.smsFeedback[result?.data?.sms_status]
+          : op === 'acknowledge' ? result?.data?.acknowledged === true && 'Awareness recorded.'
+            : Number.isFinite(Date.parse(result?.data?.reconciled_at)) && 'Stock conditions reconciled.';
+        if (typeof message !== 'string') throw new ApiError('The alert update was not confirmed. Refresh alerts before trying again.', 0);
         this.stopAlerts();
         await this.context.refresh();
-        if (this.context.user()) this.context.toast(op === 'reconcile' ? 'Stock conditions reconciled.' : 'Awareness recorded.');
+        if (this.context.user()) this.context.toast(message);
       } catch (error) {
         if (active !== this.state || !this.context.user()) return;
-        if (op !== 'acknowledge' || error.status !== 409) throw error;
+        const uncertain = op === 'sms' && (!error.status || error.status >= 500);
+        if (!uncertain && (op === 'reconcile' || error.status !== 409)) throw error;
         await this.context.refresh();
-        if (this.context.user()) this.context.toast('The alert changed. Review its current condition.');
+        if (this.context.user()) this.context.toast(uncertain ? view.smsFeedback.unknown : 'The alert changed. Review its current condition.');
       } finally { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
       return;
     }

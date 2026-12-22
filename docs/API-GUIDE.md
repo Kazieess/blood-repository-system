@@ -31,7 +31,7 @@ Paths below are relative to `/api/v1`. See [registered routes](../backend/routes
 | Assignments | GET `/assignments`, GET/PUT `/assignments/{donor}` |
 | Donations and links | GET/POST `/donors/{donor}/donations`, PATCH `/donors/{donor}/donations/{donation}`, GET `/donors/{donor}/units`, POST `/inventory/{unit}/source` |
 | Inventory | GET/POST `/inventory`, GET `/inventory/{unit}`, POST `/inventory/{unit}/transitions` |
-| Alerts | GET/POST `/stock-rules`, GET `/stock-alerts`, POST `/stock-alerts/reconcile`, POST `/stock-alerts/{alert}/acknowledge` |
+| Alerts | GET/POST `/stock-rules`, GET `/stock-alerts`, POST `/stock-alerts/reconcile`, POST `/stock-alerts/{alert}/acknowledge`, POST `/stock-alerts/{alert}/sms` ([manual local setup](HOSTING-EMAIL-SMS.md#4-textbee-for-a-local-student-project)) |
 | Clinical | GET/POST `/clinical-catalog`. Private entry routes under `/donors/{donor}/clinical/{category}` cover list, create, correction, review and history. |
 | Reports | GET `/reports/{kind}`, POST `/reports/{kind}/export`. Supported kinds are `inventory`, `expiry`, and `donations` with their respective permissions. |
 | Forecast | GET `/forecasts/releases` |
