@@ -2,7 +2,7 @@ import { request, ApiError } from './api.js';
 import { escapeHtml as e } from './ui.js';
 import * as view from './operations-views.js';
 import * as management from './management-views.js';
-import { resetErrors, showFieldErrors } from './workspace-forms.js';
+import { beginReview, endReview, reviewChanged, resetErrors, showFieldErrors } from './workspace-forms.js';
 import { bloodTypes, timestamp, donationCount } from './workspace-ui.js';
 
 const permissions = { forecasts: 'reports.read', donations: 'donors.read', inventory: 'inventory.read', assignments: 'assignments.manage', alerts: 'inventory.read', 'stock-rules': 'alerts.manage', clinical: 'donors.read', catalog: 'clinical.catalog', backups: 'backups.manage', trace: 'inventory.read', reports: 'reports.read', 'donation-reports': 'donors.read', publications: 'availability.publish', staff: 'users.manage' };
@@ -11,10 +11,16 @@ const get = (path, signal) => request('/api/v1' + path, { signal });
 const enc = encodeURIComponent;
 export const toInstant = value => new Date(`${value}${value.length === 16 ? ':00' : ''}+08:00`).toISOString();
 const referenceRules = String.raw`required maxlength="80" pattern="[A-Za-z0-9_\-]+" title="Use letters A–Z, numbers, underscores or hyphens."`;
+const transitionStatus = { verify: 'available', quarantine: 'quarantined', spoil: 'spoiled', release: 'released', discard: 'discarded' };
+
 function confirmedSave({ kind, item }, body, result) {
   const data = result?.data;
   if (kind === 'staff-reset') return data?.id === item.id && data.password_updated === true && data.version === item.version + 1;
   if (kind === 'rule-delete') return data?.id === item.id && data.deleted === true;
+  if (kind === 'transition') {
+    return data?.id === item.id && data.version === item.version + 1
+      && data.status === transitionStatus[body.action] && (body.action !== 'verify' || !!data.verified_at);
+  }
   if (kind === 'assignment') {
     return Array.isArray(data) && data.some(row => row.user_id === body.user_id
       && row.active === !body.revoke && row.version === body.version + 1);
@@ -194,6 +200,17 @@ export class WorkspaceOperations {
     status.className = 'workspace-form-status';
     status.setAttribute('role', 'status');
     form.querySelector('.form-error').after(status);
+    const verification = form.elements.namedItem('verification_confirmed');
+    if (verification) {
+      const action = form.elements.namedItem('action');
+      const syncVerification = () => {
+        verification.disabled = action.value !== 'verify';
+        verification.closest('label').hidden = verification.disabled;
+        if (verification.disabled) verification.checked = false;
+      };
+      action.addEventListener('change', () => { resetErrors(form); syncVerification(); });
+      syncVerification();
+    }
     this.formState.initial = this.digest(form); dialog.showModal();
   }
   record(id) {
@@ -289,12 +306,15 @@ export class WorkspaceOperations {
         + view.select('location_' + index, 'Storage location ' + number, [['', 'Choose a location'], ...choices], '', 'required')
         + view.input('public_label_' + index, 'Approved public name ' + number, '', 'text', 'required minlength="2" maxlength="100"')
         + view.action('Remove bank', 'bank-remove') + '</fieldset>');
+      trigger.disabled = list.childElementCount >= choices.length - 1;
       list.lastElementChild.querySelector('select').focus();
       return;
     }
     if (op === 'bank-remove') {
       trigger.closest('fieldset').remove();
-      this.context.dialog.querySelector('[data-op="bank-add"]').focus();
+      const add = this.context.dialog.querySelector('[data-op="bank-add"]');
+      add.disabled = false;
+      add.focus();
       return;
     }
     if (op === 'publication-new') {
@@ -333,7 +353,7 @@ export class WorkspaceOperations {
       const actions = unit.allowed_actions;
       if (!actions?.length) return;
       const confirmation = actions.includes('verify')
-        ? view.checkbox('verification_confirmed', 'For verification: I confirm the approved verification has been recorded by authorized personnel.') : '';
+        ? view.checkbox('verification_confirmed', 'I confirm that authorized personnel have recorded the approved verification.') : '';
       const choice = view.select('action', 'Authorized action', [['', 'Choose an action'], ...actions.map(value => value === 'verify' ? [value, 'Verify and mark available'] : value)], '', 'required');
       this.open('Record stock action', view.notice(`${unit.reference} · ${view.stockLabel(unit)} · Version ${unit.version}`) + choice + confirmation + view.reason(), { kind: 'transition', item: unit, state }, trigger);
     }
@@ -403,6 +423,8 @@ export class WorkspaceOperations {
     if (op === 'backup-restore') this.open('Restore a new isolated copy', view.notice(`Backup ${item.id}. The running database will not be replaced. The copy contains private data and stays in private server storage.`) + view.checkbox('isolated_copy_confirmed', 'I understand this creates a private isolated recovery copy for verification.', false, 'required'), { kind: 'restore', item, state }, trigger);
   }
   entryStep(form) {
+    endReview(form);
+    form.querySelector('.ops-review').replaceChildren();
     form.dataset.stage = 'entry'; form.querySelector('.ops-fields').hidden = false; form.querySelector('.ops-review').hidden = true;
     form.querySelector('[data-op="back"]').hidden = true; form.querySelector('[type="submit"]').textContent = 'Review entries';
     form.querySelector('input,select,textarea')?.focus();
@@ -424,7 +446,7 @@ export class WorkspaceOperations {
     if (kind === 'donation') return { donated_on: values.donated_on, location: values.location, ...(item ? { status: values.status, version: item.version, reason: values.reason } : { reference: values.reference }) };
     if (kind === 'unit') return { ...values, collected_at: toInstant(values.collected_at), expires_at: toInstant(values.expires_at) };
     if (kind === 'source') return { ...values, version: item.version };
-    if (kind === 'transition') return { action: values.action, version: item.version, verification_confirmed: values.verification_confirmed === 'on', reason: values.reason };
+    if (kind === 'transition') return { action: values.action, version: item.version, verification_confirmed: values.action === 'verify' && values.verification_confirmed === 'on', reason: values.reason };
     if (kind === 'assignment') return { user_id: Number(values.user_id), version: item?.version ?? 0, revoke: values.revoke === 'on', clinical_permissions: state.directory.clinical_permissions.filter(permission => values['grant_' + permission.replace('.', '_')] === 'on'), reason: values.reason };
     if (kind === 'rule') return { ...(item ? { id: item.id } : {}), version: item?.version ?? 0, blood_type: values.blood_type, component: values.component, location: values.location, threshold: Number(values.threshold), recipient_ids: state.data.staff.filter(person => values['recipient_' + person.id] === 'on').map(person => person.id), active: values.active === 'on', reason: values.reason };
     if (kind === 'catalog') return { ...(item ? { id: item.id } : {}), version: item?.version ?? 0, key: values.key, label: values.label, format: values.format, unit: values.unit || null, reference_text: values.reference_text || null, choices: values.format === 'choice' ? values.choices.split('\n').map(value => value.trim()).filter(Boolean) : [], required: values.required === 'on', active: values.active === 'on', reason: values.reason };
@@ -459,12 +481,23 @@ export class WorkspaceOperations {
   }
   async submit(form) {
     const button = form.querySelector('[type="submit"]');
-    if (button.disabled || !this.formState || !form.querySelector('.ops-discard').hidden || !form.reportValidity()) return;
+    if (button.disabled || !this.formState || !form.querySelector('.ops-discard').hidden) return;
+    if (reviewChanged(form, () => this.entryStep(form)) || !form.reportValidity()) return;
     const region = form.querySelector('.form-error');
     resetErrors(form);
     if (form.dataset.stage === 'entry') {
       const errors = {};
       const fields = form.elements;
+      if (this.formState.kind === 'publication') {
+        for (const name of ['location', 'public_label']) {
+          const seen = new Set();
+          for (const field of form.querySelectorAll(`[name="${name}"], [name^="${name}_"]`)) {
+            const value = field.value.trim().toLowerCase();
+            if (seen.has(value)) errors[field.name] = [name === 'location' ? 'Choose a different storage location.' : 'Enter a different public bank name.'];
+            seen.add(value);
+          }
+        }
+      }
       if (fields.namedItem('password_confirmation')
           && fields.namedItem('password').value !== fields.namedItem('password_confirmation').value) {
         errors.password_confirmation = ['Enter the same password in both fields.'];
@@ -489,11 +522,12 @@ export class WorkspaceOperations {
         return;
       }
       const summary = [...form.querySelectorAll('[data-label]')].map(label => {
-        const field = label.querySelector('input,select,textarea'); if (!field) return '';
+        const field = label.querySelector('input,select,textarea'); if (!field || field.disabled) return '';
         const value = field.type === 'password' ? 'Entered (hidden)' : field.type === 'checkbox' ? (field.checked ? 'Yes' : 'No') : field instanceof HTMLSelectElement ? field.selectedOptions[0]?.textContent : field.value;
         return `<div><dt>${e(label.dataset.label)}</dt><dd class="ops-preserve">${e(value || 'Not entered')}</dd></div>`;
       }).join('');
       form.querySelector('.ops-review').innerHTML = `<h3 tabindex="-1">Review before saving</h3><dl class="details-grid">${summary}${this.formState.item?.version ? `<div><dt>Saved version</dt><dd>${this.formState.item.version}</dd></div>` : ''}</dl>`;
+      beginReview(form);
       form.querySelector('.ops-review').hidden = false; form.querySelector('.ops-fields').hidden = true;
       form.dataset.stage = 'review'; form.querySelector('[data-op="back"]').hidden = false; button.textContent = this.formState.kind === 'rule-delete' ? 'Confirm deletion' : 'Confirm & save'; form.querySelector('.ops-review h3').focus(); return;
     }

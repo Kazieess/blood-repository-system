@@ -131,7 +131,10 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   await tick();
   assert.match(document.querySelector('#save-review').textContent, /Possible duplicate/);
   assert.equal(records.size, 1);
-  click('[data-command="back-to-details"]');
+  submit('#server-donor', { municipality: 'Changed after review' }); await tick();
+  assert.equal(records.size, 1);
+  assert.equal(document.querySelector('#server-donor').dataset.stage, 'details');
+  assert.match(document.querySelector('#server-donor .form-error').textContent, /changed after review/);
   submit('#server-donor', { name: 'Uncertain Save', municipality: 'Digos City', blood_type: 'B+' });
   await tick();
   click('[data-command="close"]');

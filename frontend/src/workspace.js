@@ -352,6 +352,7 @@ async function checkRegistration(form, values) {
 
 async function submitDonor(form) {
   if (busy(form) || form.dataset.stage === 'conflict' || !form.querySelector('#discard-panel').hidden) return;
+  if (editor.reviewChanged(form, () => editor.showDetails(form))) return;
   editor.resetErrors(form); const values = editor.formValues(form); const errors = editor.validateFields(form, values);
   if (Object.keys(errors).length) { editor.showDetails(form); editor.showFieldErrors(form, errors); return; }
   if (form.dataset.stage === 'details') {

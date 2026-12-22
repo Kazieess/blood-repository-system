@@ -73,6 +73,7 @@ class DonationController extends Controller
 
     private function lockAssignment(Request $request, string $donor): void
     {
+        $request->user()->lockForWrite('donors.update');
         DonorAssignment::where('donor_id', $donor)
             ->where('user_id', $request->user()->id)->where('active', true)->lockForUpdate()->firstOrFail();
     }

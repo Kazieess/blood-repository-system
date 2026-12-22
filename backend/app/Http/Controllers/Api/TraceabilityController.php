@@ -32,7 +32,9 @@ class TraceabilityController extends Controller
         abort_unless($request->user()->hasPermission('inventory.write') && $request->user()->hasPermission('donors.read'), 403);
         $input = $request->validate(['donation_reference' => ['required', 'string', 'max:80'], 'version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
         DB::transaction(function () use ($request, $unit, $input, $evaluator): void {
-            $source = Donation::where('reference', $input['donation_reference'])->whereIn('donor_id', Donor::visibleTo($request->user())->select('id'))->lockForUpdate()->firstOrFail();
+            $actor = $request->user()->lockForWrite('inventory.write')->get($request->user()->id);
+            abort_unless($actor->hasPermission('donors.read'), 403);
+            $source = Donation::where('reference', $input['donation_reference'])->whereIn('donor_id', Donor::visibleTo($actor)->select('id'))->lockForUpdate()->firstOrFail();
             $record = BloodUnit::whereKey($unit)->lockForUpdate()->firstOrFail();
             abort_unless($source->status === 'completed', 409);
             abort_unless($record->version === (int) $input['version'] && $record->donation_id === null && in_array($record->status, ['pending', 'available'], true), 409);

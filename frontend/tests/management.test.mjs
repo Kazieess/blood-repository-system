@@ -48,7 +48,16 @@ test('connected management reviews publications and accounts without exposing pa
  assert.equal(writes.at(-1).body.version,1);
  browser.location.hash='#/publications';await wait(()=>document.querySelector('[data-op="publication-new"]'));
  click('[data-op="publication-new"]');fill('public_label','QA Public Center');fill('valid_minutes','20');fill('public_hours','Mon-Fri 09:00-16:00');fill('reason','Fictional publication');document.querySelector('[name="confirmed"]').checked=true;
- click('[data-op="bank-add"]'); fill('location_0','Other store'); fill('public_label_0','QA Second Bank');
+ click('[data-op="bank-add"]');
+ assert.equal(document.querySelector('[data-op="bank-add"]').disabled, true);
+ click('[data-op="bank-remove"]');
+ assert.equal(document.querySelector('[data-op="bank-add"]').disabled, false);
+ click('[data-op="bank-add"]');
+ fill('location_1','QA Store'); fill('public_label_1','qa public center');
+ await submit();
+ assert.match(document.querySelector('[data-error="location_1"]').textContent, /different storage/);
+ assert.match(document.querySelector('[data-error="public_label_1"]').textContent, /different public/);
+ fill('location_1','Other store'); fill('public_label_1','QA Second Bank');
  await submit();assert.equal(publications.length,0);assert.match(document.querySelector('.ops-review').textContent,/Mon-Fri/);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
  assert.deepEqual(writes.at(-1).body.additional_banks,[{location:'Other store',public_label:'QA Second Bank'}]);
  click('[data-op="publication-withdraw"]');fill('reason','Fictional withdrawal');await submit();await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.ok(publications[0].withdrawn_at);

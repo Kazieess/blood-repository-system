@@ -112,6 +112,7 @@ class InventoryController extends Controller
         }
         try {
             $record = DB::transaction(function () use ($request, $input, $key, $hash, $evaluator): BloodUnit {
+                $request->user()->lockForWrite('inventory.write');
                 $fields = Arr::except($input, ['reason']);
                 $record = BloodUnit::create([...$fields, 'collected_at' => CarbonImmutable::parse($input['collected_at'])->utc(), 'expires_at' => CarbonImmutable::parse($input['expires_at'])->utc(), 'status' => 'pending', 'version' => 1, 'created_by' => $request->user()->id, 'creation_key' => $key, 'creation_hash' => $hash]);
                 $this->event($request, $record, 'registered', $input['reason']);
@@ -161,6 +162,7 @@ class InventoryController extends Controller
         $this->permit($request, 'write');
         $input = $request->validate(['version' => ['required', 'integer', 'min:1'], 'action' => ['required', Rule::in(['verify', 'quarantine', 'spoil', 'release', 'discard'])], 'reason' => ['required', 'string', 'min:3', 'max:500'], 'verification_confirmed' => ['required_if:action,verify', 'accepted_if:action,verify']]);
         DB::transaction(function () use ($request, $unit, $input, $evaluator): void {
+            $request->user()->lockForWrite('inventory.write');
             $sourceId = BloodUnit::findOrFail($unit)->donation_id;
             $source = $sourceId ? Donation::whereKey($sourceId)->lockForUpdate()->firstOrFail() : null;
             $record = BloodUnit::whereKey($unit)->lockForUpdate()->firstOrFail();

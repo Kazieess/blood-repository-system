@@ -33,10 +33,11 @@ class StockAlertController extends Controller
         abort_unless($request->user()->hasPermission('alerts.manage'), 403);
         $input = $request->validate(['id' => ['nullable', 'integer'], 'version' => ['required', 'integer', 'min:0'], 'blood_type' => ['required', Rule::in(['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'])], 'component' => ['required', 'string', 'min:2', 'max:80'], 'location' => ['required', 'string', 'min:2', 'max:100'], 'threshold' => ['required', 'integer', 'between:0,999999'], 'recipient_ids' => ['bail', 'required', 'array', 'min:1', 'max:100', 'exists:users,id'], 'recipient_ids.*' => ['required', 'integer', 'distinct'], 'active' => ['required', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
         $input['recipient_ids'] = array_map('intval', $input['recipient_ids']);
-        $recipients = User::with('role')->whereKey($input['recipient_ids'])->get();
-        abort_unless($recipients->count() === count($input['recipient_ids']) && $recipients->every(fn ($recipient) => $recipient->hasPermission('inventory.read')), 422, 'Choose active inventory staff.');
         try {
             $record = DB::transaction(function () use ($request, $input, $evaluator): StockRule {
+                $users = $request->user()->lockForWrite('alerts.manage', $input['recipient_ids']);
+                $recipients = $users->only($input['recipient_ids']);
+                abort_unless($recipients->count() === count($input['recipient_ids']) && $recipients->every(fn ($recipient) => $recipient->hasPermission('inventory.read')), 422, 'Choose active inventory staff.');
                 $fields = Arr::only($input, ['blood_type', 'component', 'location', 'threshold', 'recipient_ids', 'active']);
                 if (! empty($input['id'])) {
                     $record = StockRule::findOrFail($input['id']);
@@ -181,7 +182,10 @@ class StockAlertController extends Controller
     public function reconcile(Request $request, StockEvaluator $evaluator): JsonResponse
     {
         abort_unless($request->user()->hasPermission('alerts.manage'), 403);
-        $evaluator->evaluate();
+        DB::transaction(function () use ($request, $evaluator): void {
+            $request->user()->lockForWrite('alerts.manage');
+            $evaluator->evaluate();
+        });
 
         return response()->json(['data' => ['reconciled_at' => now()->toISOString()]]);
     }

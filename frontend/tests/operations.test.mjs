@@ -55,6 +55,10 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
       return reply({ ...collection(units), available_total: units.filter(row => row.status === 'available').length, components: [], locations: [] });
     }
     if (route === `/api/v1/inventory/${unitId}`) return reply({ data: { ...units[0], allowed_actions: ['verify', 'discard'] } });
+    if (route === `/api/v1/inventory/${unitId}/transitions` && staleTransition) {
+      staleTransition = false;
+      return reply({ data: units[0] });
+    }
     if (route === `/api/v1/inventory/${unitId}/transitions`) { units[0].status = 'available'; units[0].version = 2; units[0].verified_at = '2026-11-02T00:00:00Z'; return reply({ data: units[0] }); }
     if (route === '/api/v1/assignments') return reply({ ...collection([{ id: donorId, assignments_count: assignments.length }]), staff, clinical_permissions: grants });
     if (route === `/api/v1/assignments/${donorId}`) { if (method === 'PUT') assignments.push({ ...body, active: !body.revoke, version: 1 }); return reply({ data: assignments }); }
@@ -102,6 +106,12 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   document.querySelector('.operation-form [type="submit"]').dispatchEvent(repeatedClick);
   assert.equal(repeatedClick.defaultPrevented, true);
   assert.equal(writes.length, 0);
+  fill('location', 'Changed after review');
+  await submit();
+  assert.equal(writes.length, 0);
+  assert.match(document.querySelector('.operation-form .form-error').textContent, /changed after review/);
+  fill('location', 'Fictional collection');
+  await submit();
   rejectLocation = true;
   await submit(); await submit();
   assert.equal(writes.length, 1);
@@ -145,13 +155,34 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.equal(units[0].collected_at, '2026-11-01T02:00:00.000Z');
   click('[data-op="unit-action"]'); assert.equal(document.querySelector('[name="action"]').value, '');
   assert.equal(document.querySelector('[name="action"] option[value="release"]'), null);
-  fill('action', 'verify'); fill('reason', 'Authorized verification recorded');
-  await submit(); assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
+  let staleTransition = true;
   const confirmation = document.querySelector('[name="verification_confirmed"]');
+  const selectAction = action => {
+    fill('action', action);
+    document.querySelector('[name="action"]').dispatchEvent(new browser.Event('change', { bubbles: true }));
+  };
+  assert.equal(confirmation.closest('label').hidden, true);
+  selectAction('verify');
+  assert.equal(confirmation.disabled, false);
+  confirmation.checked = true;
+  selectAction('discard');
+  assert.equal(confirmation.disabled, true);
+  assert.equal(confirmation.checked, false);
+  fill('reason', 'Fictional discard');
+  await submit();
+  assert.doesNotMatch(document.querySelector('.ops-review').textContent, /approved verification/);
+  click('[data-op="back"]');
+  selectAction('verify');
+  fill('reason', 'Authorized verification recorded');
+  await submit(); assert.equal(document.querySelector('.operation-form').dataset.stage, 'entry');
   assert.equal(document.activeElement, confirmation);
   assert.equal(confirmation.getAttribute('aria-invalid'), 'true');
   assert.match(document.getElementById(confirmation.getAttribute('aria-errormessage')).textContent, /Confirm the recorded verification/);
-  document.querySelector('[name="verification_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
+  confirmation.checked = true;
+  await submit(); await submit();
+  assert.match(document.querySelector('.operation-form .form-error').textContent, /save was not confirmed/);
+  assert.equal(units[0].status, 'pending');
+  await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
   await go(`assignments/${donorId}`); click('[data-op="assignment-new"]');
   assert.equal(document.querySelector('[name="user_id"]').value, '');
   assert.equal(document.querySelector('[name="user_id"] option[value="11"]'), null);

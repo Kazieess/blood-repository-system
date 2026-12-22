@@ -1,6 +1,30 @@
 import { escapeHtml as e } from './ui.js';
 import { bloodTypes } from './workspace-ui.js';
 
+// Keep review snapshots in memory only, outside of the rendered markup.
+const reviews = new WeakMap();
+const entries = form => JSON.stringify([...new FormData(form)]);
+
+export function beginReview(form) {
+  reviews.set(form, entries(form));
+  // Hidden fields must return to the entry step before native validation runs.
+  form.noValidate = true;
+}
+
+export function endReview(form) {
+  reviews.delete(form);
+  form.noValidate = false;
+}
+
+export function reviewChanged(form, edit) {
+  if (form.dataset.stage !== 'review' || reviews.get(form) === entries(form)) return false;
+  edit();
+  const region = form.querySelector('.form-error');
+  region.textContent = 'Entries changed after review. Check them again before saving.';
+  region.focus();
+  return true;
+}
+
 export const donorFields = [['name', 'Full name'], ['municipality', 'Municipality'], ['blood_type', 'Recorded blood type']];
 function field(name, label, value, maximum, help = '') {
   return `<label class="field ${name === 'name' || name === 'reason' ? 'full' : ''}">${label}<input name="${name}" value="${e(value)}" required minlength="${name === 'reason' ? 3 : 2}" maxlength="${maximum}" aria-describedby="error-${name}${help ? ' help-' + name : ''}">${help ? `<small class="field-hint" id="help-${name}">${help}</small>` : ''}<span class="field-error" id="error-${name}" data-error="${name}"></span></label>`;
@@ -48,6 +72,8 @@ export function resetErrors(form) {
   });
 }
 export function showDetails(form) {
+  endReview(form);
+  form.querySelector('#save-review').replaceChildren();
   form.dataset.stage = 'details'; form.querySelector('#donor-fields').hidden = false;
   form.querySelector('#save-review').hidden = true;
   form.querySelector('[data-command="back-to-details"]').hidden = true;
@@ -56,6 +82,7 @@ export function showDetails(form) {
 }
 function setSteps(form, step) { form.querySelectorAll('[data-step]').forEach(item => { if (item.dataset.step === step) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current'); }); }
 export function showReview(form, values, original) {
+  beginReview(form);
   const differences = donorFields.map(([key, label]) => `<div><dt>${label}</dt><dd>${e(values[key])}${original && original[key] !== values[key] ? `<small>Previously: ${e(original[key])}</small>` : ''}</dd></div>`).join('');
   form.querySelector('#save-review').innerHTML = `<h3 tabindex="-1" id="review-heading">Check before saving.</h3><dl class="workspace-review-values">${differences}${original ? `<div class="full"><dt>Correction reason</dt><dd>${e(values.reason)}</dd></div>` : ''}</dl><p class="notice">${original ? `This correction will use record version ${values.version} and create an audit entry.` : 'The server will create a record for administrative review. This does not establish medical eligibility.'}</p>`;
   form.dataset.stage = 'review'; form.querySelector('#donor-fields').hidden = true; form.querySelector('#save-review').hidden = false;
@@ -64,6 +91,7 @@ export function showReview(form, values, original) {
   setSteps(form, 'review'); form.querySelector('#review-heading').focus();
 }
 export function showConflict(form) {
+  endReview(form);
   form.dataset.stage = 'conflict'; form.querySelector('#donor-fields').hidden = true;
   form.querySelector('#save-review').hidden = false;
   form.querySelector('#save-review').innerHTML = `<div class="workspace-conflict"><h3 tabindex="-1" id="conflict-heading">A newer version was saved.</h3><p>Your entries are still in this dialog. Load the latest record to compare its saved values with your draft.</p><button class="button secondary" type="button" data-command="load-conflict">Load latest record</button></div>`;

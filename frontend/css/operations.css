@@ -91,3 +91,8 @@
   .connected-workspace .workspace-name { flex: 1 1 8rem; }
   .connected-workspace .workspace-name .divider { display: inline; margin-inline: .2rem; }
 }
+@media (max-width: 479px) {
+  .connected-workspace .topbar { gap: .5rem; padding-inline: 1rem; }
+  .connected-workspace #workspace-back { margin-inline-end: auto; }
+  .connected-workspace #workspace-back:not([hidden]) + .workspace-name { display: none; }
+}
