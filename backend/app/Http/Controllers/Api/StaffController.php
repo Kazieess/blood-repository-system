@@ -45,8 +45,10 @@ class StaffController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->permit($request);
-        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
-        $input = $request->validate(['name' => ['required', 'string', 'min:2', 'max:120'], 'email' => ['required', 'email', 'max:255'], 'role' => ['required', Rule::in(Role::NAMES)], 'password' => ['required', 'confirmed', 'max:128', Password::min(12)->mixedCase()->numbers()->symbols()], 'current_password' => ['required', 'current_password:web'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+        }
+        $input = $request->validate(['name' => ['required', 'string', 'min:2', 'max:120'], 'email' => ['bail', 'required', 'string', 'email', 'max:254'], 'role' => ['required', Rule::in(Role::NAMES)], 'password' => ['bail', 'required', 'string', 'confirmed', 'max:128', Password::min(12)->mixedCase()->numbers()->symbols()], 'current_password' => ['bail', 'required', 'string', 'current_password:web'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
         $key = $request->header('Idempotency-Key');
         abort_unless(Str::isUuid($key), 422);
         $hash = hash_hmac('sha256', json_encode([$request->user()->id, $input['name'], $input['email'], $input['role'], $input['password'], $input['reason']], JSON_THROW_ON_ERROR), config('app.key'));
@@ -73,7 +75,7 @@ class StaffController extends Controller
     public function update(Request $request, string $staff): JsonResponse
     {
         $this->permit($request);
-        $input = $request->validate(['name' => ['required', 'string', 'min:2', 'max:120'], 'role' => ['required', Rule::in(Role::NAMES)], 'active' => ['required', 'boolean'], 'version' => ['required', 'integer', 'min:1'], 'current_password' => ['required', 'current_password:web'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $input = $request->validate(['name' => ['required', 'string', 'min:2', 'max:120'], 'role' => ['required', Rule::in(Role::NAMES)], 'active' => ['required', 'boolean'], 'version' => ['required', 'integer', 'min:1'], 'current_password' => ['bail', 'required', 'string', 'current_password:web'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
         $user = DB::transaction(function () use ($request, $staff, $input): User {
             $adminRole = Role::where('name', 'System Administrator')->lockForUpdate()->firstOrFail();
             $this->reauthenticate($request, $input['current_password']);

@@ -15,7 +15,7 @@ function showForm() {
   const settingPassword = change || hasLink;
   const title = change ? 'Change your password' : hasLink ? 'Choose a new password' : 'Recover your account';
   const help = settingPassword
-    ? 'Use at least 12 characters with uppercase and lowercase letters, a number and a symbol.'
+    ? 'Use 12 to 128 characters with uppercase and lowercase letters, a number and a symbol.'
     : 'Enter your staff email address to request a password reset.';
   const identity = change
     ? input('current_password', 'Current password', '', 'password', 'required autocomplete="current-password"')
@@ -79,6 +79,9 @@ main.addEventListener('submit', async event => {
     const endpoint = change ? 'password' : hasLink ? 'reset-password' : 'forgot-password';
     const result = await request('/api/v1/auth/' + endpoint, { method: 'POST', body });
     if (!form.isConnected) return;
+    if (typeof result?.message !== 'string' || !result.message.trim()) {
+      throw new Error('The request was not confirmed. Check your account before trying again.');
+    }
     reset.delete('token');
     reset.delete('email');
     form.reset();

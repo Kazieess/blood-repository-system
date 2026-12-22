@@ -22,11 +22,11 @@ class CreateStaffUser extends Command
         $name = $this->ask('Staff display name (use fictional details during development)');
         $email = $this->ask('Email address');
         $role = $this->choice('Role', Role::NAMES);
-        $password = $this->secret('Password (12+ characters, upper/lowercase, number, symbol)');
+        $password = $this->secret('Password (12 to 128 characters, upper/lowercase, number, symbol)');
         $confirmation = $this->secret('Confirm password');
         $validator = Validator::make(
             ['name' => $name, 'email' => $email, 'password' => $password, 'password_confirmation' => $confirmation],
-            ['name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'unique:users,email'], 'password' => ['required', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()]],
+            ['name' => ['required', 'string', 'min:2', 'max:120'], 'email' => ['required', 'email', 'max:254', 'unique:users,email'], 'password' => ['required', 'confirmed', 'max:128', Password::min(12)->mixedCase()->numbers()->symbols()]],
         );
 
         if ($validator->fails()) {

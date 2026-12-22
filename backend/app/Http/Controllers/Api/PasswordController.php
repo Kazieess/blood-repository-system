@@ -21,7 +21,7 @@ class PasswordController extends Controller
 {
     private function rules(): array
     {
-        return ['required', 'confirmed', 'max:128', PasswordRule::min(12)->mixedCase()->numbers()->symbols()];
+        return ['bail', 'required', 'string', 'confirmed', 'max:128', PasswordRule::min(12)->mixedCase()->numbers()->symbols()];
     }
 
     public function status(): JsonResponse
@@ -61,7 +61,7 @@ class PasswordController extends Controller
 
     public function change(Request $request): JsonResponse
     {
-        $input = $request->validate(['current_password' => ['required', 'current_password:web'], 'password' => $this->rules()]);
+        $input = $request->validate(['current_password' => ['bail', 'required', 'string', 'current_password:web'], 'password' => $this->rules()]);
         $user = DB::transaction(function () use ($request, $input): User {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_unless($user->active && (int) $request->session()->get('account_session_version', 1) === $user->session_version, 401);
