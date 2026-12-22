@@ -2,6 +2,10 @@
 
 Implementation baseline: 9 November 2026. The user authorized Red Cross Administrator-managed assignments and separate clinical grants, with an initially empty configurable laboratory catalog. This document specifies development behavior, not medical policy or production readiness.
 
+## Access checks during a save
+
+Donor, assignment, donation, clinical, inventory, source-link, stock rule and publication writes recheck the active account, session version and required permission inside the transaction. Account rows for an assignment or rule are read together in ID order. A password reset or deactivation that commits before the account check prevents the pending write. A write that already holds the account lock can finish first. This check complements the existing grant and record version checks.
+
 ## Concurrent corrections on local SQLite
 
 SQLite starts explicit transactions in `IMMEDIATE` mode so a writer waits its turn before checking assignments and reading versions. When two assigned staff submit corrections against one version, only one correction should commit. The other request gets HTTP 409. Keep the draft, choose **Load latest record**, compare the fields and review before saving again.

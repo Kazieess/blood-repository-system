@@ -37,6 +37,18 @@ test('bank selection keeps counts separate and hides unrelated contact informati
   assert.doesNotMatch(selected, /tel:|3 bags available|0 bags available/);
 });
 
+test('invalid bank data hides the entire publication and keeps refresh available', () => {
+  const row = { location: 'North', units: 4, component: 'QA', blood_type: 'O+' };
+  const snapshot = { state: 'available', valid_until: new Date(Date.now() + 60000).toISOString(),
+    facility_contact: { banks: ['North'], label: 'North', phone: '+12025550100' } };
+  for (const data of [null, {}, [row, null], [row, row], [{ ...row, location: 'Other' }],
+    [{ ...row, units: '4' }], [{ ...row, units: -1 }], [{ ...row, blood_type: '' }]]) {
+    const html = availabilityView({ ...snapshot, data });
+    assert.doesNotMatch(html, /bags available|North|tel:|NaN/);
+    assert.match(html, /Refresh availability/);
+  }
+});
+
 test('public availability hides stale counts and escapes approved labels', () => {
   const data = [{ blood_type: 'O+', component: '<script>bad</script>', location: 'QA Center', units: 99 }];
   const result = { state: 'available', data, published_at: new Date().toISOString(), valid_until: new Date(Date.now() + 60000).toISOString() };

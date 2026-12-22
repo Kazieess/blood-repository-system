@@ -22,6 +22,7 @@ class DonorWriter
 
         try {
             return DB::transaction(function () use ($actor, $input, $key, $hash, $requestId): array {
+                $actor->lockForWrite('donors.create');
                 $donor = Donor::create([
                     ...$input, 'created_by' => $actor->id, 'updated_by' => $actor->id,
                     'creation_key' => $key, 'creation_hash' => $hash,
@@ -54,6 +55,7 @@ class DonorWriter
     public function update(User $actor, Donor $donor, array $input, string $requestId): Donor
     {
         return DB::transaction(function () use ($actor, $donor, $input, $requestId): Donor {
+            $actor->lockForWrite('donors.update');
             $donor->assignments()->where('user_id', $actor->id)->where('active', true)->lockForUpdate()->firstOrFail();
             $donor = Donor::whereKey($donor->id)->lockForUpdate()->firstOrFail();
             $fields = ['name' => $input['name'], 'blood_type' => $input['blood_type'], 'municipality' => $input['municipality']];

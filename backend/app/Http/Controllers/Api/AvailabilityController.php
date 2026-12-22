@@ -81,6 +81,7 @@ class AvailabilityController extends Controller
         $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
         try {
             $record = DB::transaction(function () use ($request, $input, $key, $hash): AvailabilitySnapshot {
+                $request->user()->lockForWrite('availability.publish');
                 if ($record = AvailabilitySnapshot::find($key)) {
                     abort_unless($record->published_by === $request->user()->id && hash_equals($record->request_hash, $hash), 409);
 
@@ -139,6 +140,7 @@ class AvailabilityController extends Controller
         abort_unless($request->user()->hasPermission('availability.publish'), 403);
         $input = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
         DB::transaction(function () use ($request, $snapshot, $input): void {
+            $request->user()->lockForWrite('availability.publish');
             $record = AvailabilitySnapshot::whereKey($snapshot)->lockForUpdate()->firstOrFail();
             if ($record->withdrawn_at) {
                 return;

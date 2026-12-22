@@ -101,7 +101,8 @@ Run these checks as the Red Cross Administrator account unless a different role 
 ### Sign-in, overview and session
 
 - [ ] Open `/workspace` signed out. Expected: staff sign-in, with no private donor records visible.
-- [ ] Enter an incorrect password once. Expected: useful failure feedback, retained email and cleared password; no authenticated workspace. Avoid repeated attempts, which can trigger login throttling.
+- [ ] Enter an incorrect password once. Check for “Wrong email address or password.” with the email retained, the password cleared and no request reference. Avoid repeated attempts, which can trigger login throttling.
+- [ ] Open two permitted sections and select **Back**. Verify you return to the prior section with its filters. On a phone, check that Back, account details and Sign out remain reachable.
 - [ ] Use Show/Hide password. Expected: visibility toggles without changing the entered value.
 - [ ] Sign in correctly. Expected: overview, your account identity and permitted navigation.
 - [ ] Check overview totals against the registry/audit lists. Expected: totals represent the permitted server scope, not just the recent records displayed.
@@ -200,7 +201,7 @@ Use fictional accounts in separate browser profiles. Grant a staff member only t
 ## 6. Public pages and forecasts
 
 - [ ] Open the public home. Availability opens the published stock page and Staff sign-in opens the connected workspace.
-- [ ] Check current, stale and unavailable snapshots. Stale snapshots hide counts. The page never shows donor records.
+- [ ] For a current publication with multiple banks, select one and refresh. Check the bank selection and its counts. Stale, invalid and withdrawn publications should hide counts and contact links while keeping **Refresh availability**. Check that no donor or individual bag identifiers appear.
 - [ ] Open password assistance and confirm its message reflects the configured mail status.
 - [ ] Sign in with report access and open Release forecast. Without approved history it shows an insufficient-data state with no estimates.
 - [ ] Open the forecast as a role without reports access. The API returns 403 and the workspace shows access denied.

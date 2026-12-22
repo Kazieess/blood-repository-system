@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -21,6 +22,24 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /**
+     * Recheck the account authenticated by RequireActiveAccount inside the write
+     * transaction. Lock all participating users in the same order, including self.
+     *
+     * @param  list<int>  $participantIds
+     * @return Collection<int, User>
+     */
+    public function lockForWrite(string $permission, array $participantIds = []): Collection
+    {
+        $users = self::with('role')->whereKey([$this->id, ...$participantIds])
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $actor = $users->get($this->id);
+        abort_unless($actor?->active && $actor->session_version === ($this->session_version ?? 1), 401);
+        abort_unless($actor->hasPermission($permission), 403);
+
+        return $users;
     }
 
     public function hasPermission(string $permission): bool

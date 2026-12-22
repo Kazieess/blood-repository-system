@@ -1,5 +1,5 @@
 import { escapeHtml as e } from './ui.js';
-import { timestamp } from './workspace-ui.js';
+import { bloodTypes, timestamp } from './workspace-ui.js';
 
 function stockCard(row) {
   return `<li><header><span>Blood type</span><h3>${e(row.blood_type)}</h3></header><dl>
@@ -17,8 +17,29 @@ function facilityContact(contact) {
   return `<section class="facility-contact"><dl>${phone}${hours}</dl></section>`;
 }
 
+function validPublication({ data, facility_contact: contact }) {
+  const nonempty = value => typeof value === 'string' && !!value.trim();
+  if (!Array.isArray(data) || (contact != null && !nonempty(contact.label))) return false;
+  const banks = contact?.banks;
+  if (banks !== undefined && (!Array.isArray(banks) || !banks.every(nonempty)
+      || !banks.includes(contact.label) || new Set(banks).size !== banks.length)) return false;
+
+  const seen = new Set();
+  let total = 0;
+  for (const row of data) {
+    if (!nonempty(row?.location) || (banks && !banks.includes(row.location))
+        || !nonempty(row.component) || !bloodTypes.includes(row.blood_type)
+        || !Number.isSafeInteger(row.units) || row.units <= 0) return false;
+    const group = JSON.stringify([row.location, row.component, row.blood_type]);
+    total += row.units;
+    if (seen.has(group) || !Number.isSafeInteger(total)) return false;
+    seen.add(group);
+  }
+  return true;
+}
+
 export function publicationLifetime(result, elapsed = 0) {
-  if (result.state !== 'available') return 0;
+  if (result?.state !== 'available' || !validPublication(result)) return 0;
   const checked = result.checked_at === undefined ? Date.now() : Date.parse(result.checked_at);
   const remaining = Date.parse(result.valid_until) - checked - elapsed;
   return Number.isFinite(remaining) && remaining > 0 ? remaining : 0;
@@ -41,8 +62,8 @@ export function availabilityView(result, selected = '') {
     `<option value="${e(name)}"${name === choice ? ' selected' : ''}>${e(name)}</option>`).join('')}</select></label>` : '';
   const toolbar = `<div class="bank-toolbar">${filter}<button class="button secondary" id="refresh-availability">Refresh availability</button></div>`;
   if (!current || !labels.length) {
-    const message = result.state === 'error' ? 'Could not check availability. Please try again.'
-      : ['stale', 'available'].includes(result.state) && !current ? 'Availability needs an update.'
+    const message = result?.state === 'error' ? 'Could not check availability. Please try again.'
+      : ['stale', 'available'].includes(result?.state) && !current ? 'Availability needs an update.'
         : 'Current bank counts are not published.';
     return toolbar + `<p role="status" class="bank-empty">${message}</p>`;
   }

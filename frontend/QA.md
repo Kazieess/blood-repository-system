@@ -1,5 +1,11 @@
 # Frontend verification
 
+## Workflow and layout review (23 December 2026)
+
+The local run passed 77 frontend tests and 99 Laravel tests with 1,022 assertions on isolated SQLite. Regression cases cover session and role changes before a write, edited entries after review, an unconfirmed inventory response, duplicate publication fields and inconsistent public counts. The access tests change the stored account while retaining the original authenticated user. They do not measure concurrent database performance.
+
+Headless Chrome visited 31 staff sections across five disposable accounts plus home, availability, recovery and sign-in at 360, 768 and 1440 CSS pixels. The first run showed Sign out wrapping beneath Back at 360 pixels. After the header change, a repeat run found no split rows for these controls at that width and no page-wide overflow at the three widths. The sampled axe checks at 360 and 1440 reported no violations for the WCAG 2 A, AA and 2.1 AA tags. Physical device, screen reader and cross-browser acceptance remain open.
+
 ## Browser check and manual retest (18 December 2026)
 
 Headless Chrome used disposable staff accounts with a separate SQLite database. The role menus exposed 31 section visits across five accounts. The check covered those visits plus home, availability, recovery and sign-in at 360, 768 and 1440 CSS pixels. After the fixes, the check found no page-wide horizontal overflow or buttons, inputs or links extending past the right edge. Automated axe checks on the first visit to each distinct section at 360 and 1440 found no violations for the selected WCAG 2 A, AA and 2.1 AA tags. This sample leaves physical devices, screen readers, other browsers and complete accessibility review outstanding.

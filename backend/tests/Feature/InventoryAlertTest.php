@@ -210,6 +210,30 @@ class InventoryAlertTest extends TestCase
         }
     }
 
+    public function test_inventory_and_rule_writes_recheck_the_authenticated_account_inside_the_transaction(): void
+    {
+        $actor = $this->staff();
+        $this->signIn($actor);
+        $unit = $this->unit('QA-REVOKED');
+
+        // Simulate a reset after authentication without refreshing the in-flight user.
+        DB::table('users')->where('id', $actor->id)->increment('session_version');
+        $this->transition($unit, 'verify', 1)->assertUnauthorized();
+        $this->assertDatabaseHas('blood_units', ['id' => $unit['id'], 'status' => 'pending', 'version' => 1]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'inventory.verify']);
+
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $worker = $this->staff('Red Cross Personnel');
+        DB::table('users')->where('id', $admin->id)->update(['role_id' => $worker->role_id]);
+        $this->postJson('/api/v1/stock-rules', [
+            'version' => 0, 'blood_type' => 'O+', 'component' => 'QA component', 'location' => 'QA store',
+            'threshold' => 1, 'recipient_ids' => [$worker->id], 'active' => true, 'reason' => 'QA rule',
+        ])->assertForbidden();
+        $this->assertDatabaseCount('stock_rules', 0);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'stock.rule.saved']);
+    }
+
     public function test_retry_atomic_failure_and_permission_boundaries(): void
     {
         $this->signIn($this->staff('System Administrator'));

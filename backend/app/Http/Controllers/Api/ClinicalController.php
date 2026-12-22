@@ -27,6 +27,7 @@ class ClinicalController extends Controller
         abort_unless($request->user()->hasPermission('donors.read'), 403);
         $query = DonorAssignment::where('donor_id', $donor)->where('user_id', $request->user()->id)->where('active', true);
         if ($lock) {
+            $request->user()->lockForWrite('donors.read');
             $query->lockForUpdate();
         }
         $assignment = $query->firstOrFail();
@@ -230,6 +231,7 @@ class ClinicalController extends Controller
         abort_unless($request->user()->hasPermission('clinical.catalog'), 403);
         $input = $request->validate(['id' => ['nullable', 'integer'], 'version' => ['required', 'integer', 'min:0'], 'key' => ['required', 'string', 'max:60', 'regex:/^[a-z][a-z0-9_]*$/'], 'label' => ['required', 'string', 'max:100'], 'format' => ['required', Rule::in(['text', 'number', 'choice'])], 'choices' => ['nullable', 'required_if:format,choice', 'array', 'max:30'], 'choices.*' => ['string', 'max:100', 'distinct'], 'unit' => ['nullable', 'string', 'max:40'], 'reference_text' => ['nullable', 'string', 'max:500'], 'required' => ['required', 'boolean'], 'active' => ['required', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
         $record = DB::transaction(function () use ($request, $input): ClinicalField {
+            $request->user()->lockForWrite('clinical.catalog');
             $fields = Arr::except($input, ['id', 'version', 'reason']);
             if (! empty($input['id'])) {
                 $record = ClinicalField::findOrFail($input['id']);
