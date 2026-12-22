@@ -12,11 +12,14 @@ use Illuminate\Support\Str;
 
 class StockEvaluator
 {
-    public function evaluate(): void
+    public function evaluate(?int $ruleId = null): void
     {
-        StockRule::select('id')->eachById(function ($item): void {
+        StockRule::select('id')->when($ruleId, fn ($query) => $query->whereKey($ruleId))->eachById(function ($item): void {
             DB::transaction(function () use ($item): void {
-                $rule = StockRule::whereKey($item->id)->lockForUpdate()->firstOrFail();
+                $rule = StockRule::whereKey($item->id)->lockForUpdate()->first();
+                if (! $rule) {
+                    return;
+                }
                 StockRule::whereKey($rule->id)->update(['updated_at' => now()]);
                 $count = BloodUnit::available()->where('blood_type', $rule->blood_type)->where('component', $rule->component)->where('location', $rule->location)->count();
                 $condition = $count === 0 ? 'out_of_stock' : 'low_stock';

@@ -98,6 +98,34 @@ class StaffController extends Controller
         return response()->json(['data' => $this->present($user->fresh('role'))]);
     }
 
+    public function resetPassword(Request $request, int $staff): JsonResponse
+    {
+        $this->permit($request);
+        $input = $request->validate([
+            'version' => ['required', 'integer', 'min:1'],
+            'current_password' => ['bail', 'required', 'string', 'current_password:web'],
+            'password' => ['bail', 'required', 'string', 'confirmed', 'max:128', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+        $user = DB::transaction(function () use ($request, $staff, $input): User {
+            Role::where('name', 'System Administrator')->lockForUpdate()->firstOrFail();
+            $this->reauthenticate($request, $input['current_password']);
+            abort_if($staff === $request->user()->id, 422);
+            $target = User::whereKey($staff)->lockForUpdate()->firstOrFail();
+            abort_unless($target->active && $target->version === (int) $input['version'], 409);
+            $target->forceFill([
+                'password' => $input['password'], 'remember_token' => Str::random(60),
+                'version' => $target->version + 1, 'session_version' => $target->session_version + 1,
+            ])->save();
+            DB::table('password_reset_tokens')->where('email', $target->email)->delete();
+            $this->audit($request, $target, 'staff.password_recovered', $input['reason']);
+
+            return $target;
+        });
+
+        return response()->json(['data' => ['id' => $user->id, 'version' => $user->version, 'password_updated' => true]]);
+    }
+
     private function reauthenticate(Request $request, string $password): void
     {
         $actor = User::with('role')->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
@@ -108,6 +136,6 @@ class StaffController extends Controller
 
     private function audit(Request $request, User $user, string $action, string $reason): void
     {
-        AuditLog::create(['actor_id' => $request->user()->id, 'action' => $action, 'subject_id' => (string) $user->id, 'reason' => $reason, 'changed_fields' => ['staff_account'], 'request_id' => $request->attributes->get('request_id')]);
+        AuditLog::create(['actor_id' => $request->user()->id, 'action' => $action, 'subject_id' => (string) $user->id, 'reason' => $reason, 'changed_fields' => [$action === 'staff.password_recovered' ? 'password_changed' : 'staff_account'], 'request_id' => $request->attributes->get('request_id')]);
     }
 }

@@ -35,6 +35,28 @@ class StaffSecurityTest extends TestCase
         $this->withSession(['account_session_version' => $user->fresh()->session_version]);
     }
 
+    public function test_admin_reset_checks_privileges_version_and_credentials_and_revokes_sessions(): void
+    {
+        $admin = $this->staff();
+        $target = $this->staff('Red Cross Personnel');
+        $body = ['current_password' => $this->password, 'password' => 'Replacement9!QA', 'password_confirmation' => 'Replacement9!QA', 'version' => $target->version, 'reason' => 'Verified recovery'];
+        $path = '/api/v1/staff/'.$target->id.'/password';
+        $this->signIn($target);
+        $this->postJson($path, $body)->assertForbidden();
+        $this->signIn($admin);
+        $this->postJson('/api/v1/staff/'.$admin->id.'/password', $body)->assertUnprocessable();
+        $this->postJson($path, [...$body, 'current_password' => 'incorrect'])->assertUnprocessable();
+        $this->postJson($path, [...$body, 'version' => $target->version + 1])->assertConflict();
+        $token = Password::createToken($target);
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.password_updated', true)->assertDontSee($body['password']);
+        $fresh = $target->fresh();
+        $this->assertTrue(Hash::check($body['password'], $fresh->password));
+        $this->assertFalse(Password::tokenExists($fresh, $token));
+        $this->assertSame($target->role_id, $fresh->role_id);
+        $this->assertSame($target->session_version + 1, $fresh->session_version);
+        $this->assertDatabaseHas('audit_logs', ['actor_id' => $admin->id, 'subject_id' => (string) $target->id, 'action' => 'staff.password_recovered']);
+    }
+
     public function test_staff_search_treats_wildcards_and_zero_literally(): void
     {
         $admin = $this->staff();

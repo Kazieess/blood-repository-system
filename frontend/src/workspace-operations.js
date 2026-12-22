@@ -13,6 +13,8 @@ export const toInstant = value => new Date(`${value}${value.length === 16 ? ':00
 const referenceRules = String.raw`required maxlength="80" pattern="[A-Za-z0-9_\-]+" title="Use letters A–Z, numbers, underscores or hyphens."`;
 function confirmedSave({ kind, item }, body, result) {
   const data = result?.data;
+  if (kind === 'staff-reset') return data?.id === item.id && data.password_updated === true && data.version === item.version + 1;
+  if (kind === 'rule-delete') return data?.id === item.id && data.deleted === true;
   if (kind === 'assignment') {
     return Array.isArray(data) && data.some(row => row.user_id === body.user_id
       && row.active === !body.revoke && row.version === body.version + 1);
@@ -151,7 +153,7 @@ export class WorkspaceOperations {
     } else state.data = await get(({ staff: '/staff', publications: '/publications', alerts: '/stock-alerts', 'stock-rules': '/stock-rules', catalog: '/clinical-catalog', backups: '/backups' })[section] + query, signal);
     if (signal?.aborted) throw new DOMException('Navigation changed.', 'AbortError');
     this.state = state;
-    if (section === 'staff') return management.staff(state);
+    if (section === 'staff') return management.staff(state, this.context.user()?.id);
     if (section === 'publications') return management.publications(state);
     if (section === 'reports' || section === 'donation-reports') return management.reports(state);
     if (section === 'trace') return view.trace(state);
@@ -283,6 +285,16 @@ export class WorkspaceOperations {
       this.open('Publish availability', view.select('location', 'Exact storage location', state.data.locations.map(value => [value, value])) + view.input('public_label', 'Approved public location label', '', 'text', 'required minlength="2" maxlength="100"') + view.input('public_phone', 'Public facility phone (optional)', '', 'tel', 'maxlength="32"') + view.input('public_hours', 'Public opening hours in Philippine time (optional)', '', 'text', 'maxlength="150"') + view.input('valid_minutes', 'Maximum validity (minutes)', '', 'number', 'required min="1" max="1440"') + view.checkbox('confirmed', 'I approve public disclosure of the facility label, any phone number and hours entered, component labels, and aggregate counts.', false, 'required') + view.reason(), { kind: 'publication', state }, trigger); return;
     }
     if (op === 'publication-withdraw') { this.open('Withdraw public snapshot', view.notice('Withdraw this publication from public view. Earlier publications stay hidden.') + view.reason(), { kind: 'withdraw', item, state }, trigger); return; }
+    if (op === 'staff-reset') {
+      const requirements = 'required minlength="12" maxlength="128" autocomplete="new-password"';
+      const fields = view.notice('Use 12 to 128 characters with upper and lowercase letters, a number and a symbol. Saving signs this staff member out and invalidates reset links. Keep passwords out of the reason.')
+        + view.input('password', 'New staff password', '', 'password', requirements)
+        + view.input('password_confirmation', 'Confirm new password', '', 'password', requirements)
+        + view.input('current_password', 'Your administrator password', '', 'password', 'required autocomplete="current-password"')
+        + view.reason();
+      this.open(`Reset password for ${item.email} (${item.role})`, fields, { kind: op, item, state }, trigger);
+      return;
+    }
     if (op === 'staff-new' || op === 'staff-edit') {
       const fields = view.input('name', 'Staff display name', item?.name, 'text', 'required minlength="2" maxlength="120"') + (item ? view.notice('Email: ' + item.email) : view.input('email', 'Staff email', '', 'email', 'required maxlength="254"')) + view.select('role', 'Authorized role', [['', 'Choose a role'], ...state.data.roles.map(value => [value, value])], item?.role, 'required') + (item ? view.checkbox('active', 'Account active', item.active) : view.input('password', 'Initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + view.input('password_confirmation', 'Confirm initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"')) + view.input('current_password', 'Your current administrator password', '', 'password', 'required autocomplete="current-password"') + view.reason() + view.notice('A password needs 12 to 128 characters, uppercase and lowercase letters, a number and a symbol. Changing access removes donor assignments; Red Cross Administrators must grant any new assignments explicitly.');
       this.open(item ? 'Update staff account' : 'Create staff account', fields, { kind: 'staff', item, state }, trigger); return;
@@ -304,7 +316,7 @@ export class WorkspaceOperations {
       if (!actions?.length) return;
       const confirmation = actions.includes('verify')
         ? view.checkbox('verification_confirmed', 'For verification: I confirm the approved verification has been recorded by authorized personnel.') : '';
-      const choice = view.select('action', 'Authorized action', [['', 'Choose an action'], ...actions], '', 'required');
+      const choice = view.select('action', 'Authorized action', [['', 'Choose an action'], ...actions.map(value => value === 'verify' ? [value, 'Verify and mark available'] : value)], '', 'required');
       this.open('Record stock action', view.notice(`${unit.reference} · ${view.stockLabel(unit)} · Version ${unit.version}`) + choice + confirmation + view.reason(), { kind: 'transition', item: unit, state }, trigger);
     }
     if (op === 'assignment-new' || op === 'assignment-edit') {
@@ -319,6 +331,12 @@ export class WorkspaceOperations {
       }
       const fields = view.select('user_id', 'Assigned staff', choices, item?.user_id, 'required') + (item ? view.checkbox('revoke', 'Revoke this staff assignment', item.active === false) : '') + '<fieldset class="full"><legend>Separate clinical permissions</legend><p>Review requires both Read and Review. Only grant the actions this staff member is authorized to perform.</p>' + directory.clinical_permissions.map(permission => view.checkbox('grant_' + permission.replace('.', '_'), permission.split('.').map(view.titleCase).join(' · '), item?.clinical_permissions?.includes(permission))).join('') + '</fieldset>' + view.reason();
       this.open('Assign donor access', fields, { kind: 'assignment', item, state }, trigger); return;
+    }
+    if (op === 'rule-delete') {
+      const fields = view.notice('Deleting this rule closes its alerts and stops further checks. Its history is retained.')
+        + view.reason();
+      this.open(`Delete rule for ${item.blood_type} · ${item.component} · ${item.location}`, fields, { kind: op, item, state }, trigger);
+      return;
     }
     if (op === 'rule-new' || op === 'rule-edit') {
       const fields = view.select('blood_type', 'Blood type', item ? [item.blood_type] : [['', 'Choose blood type'], ...bloodTypes], item?.blood_type, 'required') + view.input('component', 'Exact inventory component', item?.component, 'text', `required minlength="2" maxlength="80" ${item ? 'readonly' : ''}`) + view.input('location', 'Exact inventory location', item?.location, 'text', `required minlength="2" maxlength="100" ${item ? 'readonly' : ''}`) + view.input('threshold', 'Low-stock threshold (units)', item?.threshold ?? '', 'number', 'required min="0" max="999999" step="1"') + '<fieldset class="full"><legend>Responsible recipients</legend>' + state.data.staff.map(person => view.checkbox('recipient_' + person.id, person.name, item?.recipient_ids.includes(person.id))).join('') + '</fieldset>' + view.checkbox('active', 'Rule enabled', item?.active ?? true) + view.reason();
@@ -374,6 +392,7 @@ export class WorkspaceOperations {
   body(form) {
     const values = Object.fromEntries(new FormData(form));
     const { kind, item, state } = this.formState;
+    if (kind === 'staff-reset' || kind === 'rule-delete') return { ...values, version: item.version };
     if (kind === 'publication') return { ...values, valid_minutes: Number(values.valid_minutes), confirmed: values.confirmed === 'on' };
     if (kind === 'staff') return { ...values, ...(item ? { active: values.active === 'on', version: item.version } : {}) };
     if (kind === 'donation') return { donated_on: values.donated_on, location: values.location, ...(item ? { status: values.status, version: item.version, reason: values.reason } : { reference: values.reference }) };
@@ -398,6 +417,8 @@ export class WorkspaceOperations {
     const { kind, item, state } = this.formState;
     if (kind === 'publication') return ['/publications', 'POST'];
     if (kind === 'withdraw') return [`/publications/${enc(item.id)}/withdraw`, 'POST'];
+    if (kind === 'staff-reset') return [`/staff/${enc(item.id)}/password`, 'POST'];
+    if (kind === 'rule-delete') return [`/stock-rules/${enc(item.id)}`, 'DELETE'];
     if (kind === 'staff') return [item ? `/staff/${enc(item.id)}` : '/staff', item ? 'PATCH' : 'POST'];
     if (kind === 'donation') return [`/donors/${enc(state.id)}/donations${item ? '/' + enc(item.id) : ''}`, item ? 'PATCH' : 'POST'];
     if (kind === 'unit') return ['/inventory', 'POST'];
@@ -418,7 +439,7 @@ export class WorkspaceOperations {
     if (form.dataset.stage === 'entry') {
       const errors = {};
       const fields = form.elements;
-      if (this.formState.kind === 'staff' && fields.namedItem('password_confirmation')
+      if (fields.namedItem('password_confirmation')
           && fields.namedItem('password').value !== fields.namedItem('password_confirmation').value) {
         errors.password_confirmation = ['Enter the same password in both fields.'];
       }
@@ -448,7 +469,7 @@ export class WorkspaceOperations {
       }).join('');
       form.querySelector('.ops-review').innerHTML = `<h3 tabindex="-1">Review before saving</h3><dl class="details-grid">${summary}${this.formState.item?.version ? `<div><dt>Saved version</dt><dd>${this.formState.item.version}</dd></div>` : ''}</dl>`;
       form.querySelector('.ops-review').hidden = false; form.querySelector('.ops-fields').hidden = true;
-      form.dataset.stage = 'review'; form.querySelector('[data-op="back"]').hidden = false; button.textContent = 'Confirm & save'; form.querySelector('.ops-review h3').focus(); return;
+      form.dataset.stage = 'review'; form.querySelector('[data-op="back"]').hidden = false; button.textContent = this.formState.kind === 'rule-delete' ? 'Confirm deletion' : 'Confirm & save'; form.querySelector('.ops-review h3').focus(); return;
     }
     const body = this.body(form);
     const [path, method] = this.destination(); const current = this.formState;
@@ -460,10 +481,12 @@ export class WorkspaceOperations {
       if (this.formState !== current || !this.context.user()) return;
       if (!confirmedSave(current, body, result)) throw new ApiError('The server returned an incomplete response.', 0);
       this.context.dialog.close();
-      if (['unit', 'transition', 'rule'].includes(current.kind)) this.stopAlerts();
+      if (['unit', 'transition', 'rule', 'rule-delete'].includes(current.kind)) this.stopAlerts();
       if (current.kind === 'unit') this.context.navigate(`inventory/${result.data.id}`); else await this.context.refresh();
       if (!this.context.user()) return;
-      this.context.toast(current.kind === 'restore' ? `Isolated copy verified: ${result.data.copy_id}` : 'Saved and confirmed by the server.');
+      if (current.kind === 'staff-reset') this.context.toast('Staff password updated. Previous sessions have been invalidated.');
+      else if (current.kind === 'rule-delete') this.context.toast('Rule deleted. Associated alerts are closed.');
+      else this.context.toast(current.kind === 'restore' ? `Isolated copy verified: ${result.data.copy_id}` : 'Saved and confirmed by the server.');
     } catch (error) {
       if (this.formState !== current || !this.context.user()) return;
       if ([401, 419].includes(error.status)) { this.context.expired(); return; }
@@ -483,7 +506,7 @@ export class WorkspaceOperations {
       status.textContent = '';
       button.disabled = false;
       button.removeAttribute('aria-busy');
-      if (form.dataset.stage === 'review') button.textContent = 'Confirm & save';
+      if (form.dataset.stage === 'review') button.textContent = current.kind === 'rule-delete' ? 'Confirm deletion' : 'Confirm & save';
     }
   }
 }

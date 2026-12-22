@@ -81,11 +81,13 @@ test('Phase 2 connected workflow reviews saves, resolves conflicts, preserves dr
   rejectLogin = true;
   submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' }); await tick();
   assert.equal(document.querySelector('#staff-email').value, 'staff@example.test'); assert.equal(document.querySelector('#staff-password').value, '');
-  assert.match(document.querySelector('#login-email-error').textContent, /invalid/);
+  assert.equal(document.querySelector('#server-login .form-error').textContent, 'Wrong email address or password.');
   rejectLogin = false; submit('#server-login', { email: 'staff@example.test', password: 'fictional-only' });
   await waitForPage('Workspace overview');
   assert.match(document.querySelector('main').textContent, /Workspace overview/);
   assert.match(document.querySelector('main').textContent, /Accessible donor records0/);
+  await go('donors');
+  click('#workspace-back'); await waitForPage('Workspace overview');
   await go('donors');
   click('[data-command="create"]');
   assert.equal(document.querySelector('#server-donor [name="blood_type"]').value, '');

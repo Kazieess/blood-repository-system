@@ -51,6 +51,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::get('/staff', [StaffController::class, 'index']);
         Route::post('/staff', [StaffController::class, 'store']);
         Route::patch('/staff/{staff}', [StaffController::class, 'update'])->whereNumber('staff');
+        Route::post('/staff/{staff}/password', [StaffController::class, 'resetPassword'])->whereNumber('staff')->middleware('throttle:5,1');
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::get('/donors', [DonorController::class, 'index'])->name('donors.index');
         Route::post('/donors', [DonorController::class, 'store'])->name('donors.store');
@@ -72,6 +73,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::post('/inventory/{unit}/transitions', [InventoryController::class, 'transition'])->whereUuid('unit');
         Route::get('/stock-rules', [StockAlertController::class, 'rules']);
         Route::post('/stock-rules', [StockAlertController::class, 'saveRule']);
+        Route::delete('/stock-rules/{rule}', [StockAlertController::class, 'destroy'])->whereNumber('rule');
         Route::get('/stock-alerts', [StockAlertController::class, 'index']);
         Route::post('/stock-alerts/reconcile', [StockAlertController::class, 'reconcile']);
         Route::post('/stock-alerts/{alert}/acknowledge', [StockAlertController::class, 'acknowledge'])->whereNumber('alert');
