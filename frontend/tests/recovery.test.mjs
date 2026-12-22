@@ -31,6 +31,30 @@ test('leaving password recovery clears the form and prevents a delayed submit af
  } finally { await browser.close(); }
 });
 
+test('recovery needs a server confirmation before announcing success', async () => {
+  const browser = new Window({ url: 'http://127.0.0.1:8000/recovery#token=qa-token&email=qa%40example.test' });
+  browser.document.body.innerHTML = '<main id="main" tabindex="-1"></main>';
+  for (const key of ['window','document','location','history','HTMLElement','Element','HTMLInputElement','HTMLFormElement','FormData']) globalThis[key] = key === 'window' ? browser : browser[key];
+  let attempts = 0;
+  globalThis.fetch = async path => {
+    if (path === '/sanctum/csrf-cookie') return new Response(null, { status: 204 });
+    attempts++;
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    await import('../src/recovery.js?incomplete');
+    const form = browser.document.querySelector('form');
+    form.querySelectorAll('[type="password"]').forEach(input => { input.value = 'QA-Fictional9!'; });
+    form.requestSubmit();
+    for (let i = 0; i < 60 && !form.querySelector('.form-error').textContent; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(attempts, 1);
+    assert.equal(browser.document.querySelector('#recovery-result'), null);
+    assert.match(form.querySelector('.form-error').textContent, /not confirmed/);
+    assert.equal(form.elements.namedItem('password').value, '');
+    assert.equal(form.querySelector('button').disabled, false);
+  } finally { await browser.close(); }
+});
+
 test('recovery explains disabled mail and submits a token without retaining it in the address bar', async () => {
  const browser=new Window({url:'http://127.0.0.1:8000/recovery'});browser.document.write(await readFile(new URL('../recovery.html',import.meta.url),'utf8'));
  for(const key of ['window','document','location','history','HTMLElement','Element','HTMLInputElement','HTMLFormElement','FormData'])globalThis[key]=key==='window'?browser:browser[key];

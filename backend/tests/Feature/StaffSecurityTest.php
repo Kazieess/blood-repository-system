@@ -46,6 +46,22 @@ class StaffSecurityTest extends TestCase
         $this->getJson('/api/v1/staff?q=Operator')->assertOk()->assertJsonPath('meta.total', 1);
     }
 
+    public function test_account_forms_reject_non_text_fields_without_changing_accounts(): void
+    {
+        $invalid = ['unexpected'];
+        $this->postJson('/api/v1/auth/login', ['email' => $invalid])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $this->postJson('/api/v1/staff', ['email' => $invalid, 'current_password' => $invalid])
+            ->assertUnprocessable()->assertJsonValidationErrors(['email', 'current_password']);
+        $this->patchJson('/api/v1/staff/'.$admin->id, ['current_password' => $invalid])
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $this->postJson('/api/v1/auth/password', ['current_password' => $invalid])
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
     public function test_account_creation_is_reauthenticated_retry_safe_and_private(): void
     {
         $admin = $this->staff();

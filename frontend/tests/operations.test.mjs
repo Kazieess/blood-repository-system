@@ -60,7 +60,12 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
       if (method === 'POST') { catalog.push({ ...body, id: 1, version: 1 }); return reply({ data: catalog[0] }); }
       return reply({ data: catalog });
     }
+    if (route === `/api/v1/donors/${donorId}/clinical/laboratory/form`) return reply({ catalog });
     if (route === `/api/v1/donors/${donorId}/clinical/laboratory`) {
+      if (!donor.clinical_permissions.includes('laboratory.read')) {
+        if (method === 'GET') throw new Error('Write-only view must not request the list');
+        return reply({ data: { id: entryId, version: 1, status: 'recorded' } }, 201);
+      }
       if (method === 'POST') { entries.push({ ...body, id: entryId, category: 'laboratory', version: 1, status: 'recorded', recorded_by: 11, updated_by: 11, payload: { ...body.payload, definitions: catalog } }); return reply({ data: entries[0] }, 201); }
       return reply({ ...collection(entries), catalog: catalog.filter(field => field.active), allow_self_review: false });
     }
@@ -145,11 +150,30 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   assert.equal(confirmation.getAttribute('aria-invalid'), 'true');
   assert.match(document.getElementById(confirmation.getAttribute('aria-errormessage')).textContent, /Confirm the recorded verification/);
   document.querySelector('[name="verification_confirmed"]').checked = true; await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open); assert.equal(units[0].status, 'available');
-  await go(`assignments/${donorId}`); click('[data-op="assignment-new"]'); fill('user_id', '12'); document.querySelector('[name="grant_laboratory_read"]').checked = true; fill('reason', 'Assigned by Red Cross administrator'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
+  await go(`assignments/${donorId}`); click('[data-op="assignment-new"]');
+  assert.equal(document.querySelector('[name="user_id"]').value, '');
+  assert.equal(document.querySelector('[name="user_id"] option[value="11"]'), null);
+  assert.equal(document.querySelector('[name="revoke"]'), null);
+  fill('user_id', '12'); document.querySelector('[name="grant_laboratory_read"]').checked = true; fill('reason', 'Assigned by Red Cross administrator'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.deepEqual(assignments[1].clinical_permissions, ['laboratory.read']);
   await go('catalog'); click('[data-op="catalog-new"]'); fill('key', 'qa_measurement'); fill('label', 'Fictional QA measurement'); fill('format', 'number'); fill('reason', 'Fictional catalog definition'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   await go(`clinical/${donorId}?category=laboratory`); click('[data-op="clinical-new"]'); fill('source_reference', 'QA-LAB-SOURCE'); fill('observed_at', '2026-11-01T10:00'); fill('result_qa_measurement', '12.5'); fill('notes', '<img src=x onerror=alert(1)>'); await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
   assert.equal(document.querySelector('img[onerror]'), null); assert.equal(document.querySelector('[data-op="clinical-review"]'), null, 'self-review is not offered');
+  assert.deepEqual(writes.at(-1).body.catalog_versions, { qa_measurement: 1 });
+  donor.clinical_permissions = ['laboratory.write'];
+  await go(`donors/${donorId}`);
+  assert.ok(document.querySelector(`a[href="#/clinical/${donorId}"]`));
+  await go(`clinical/${donorId}`);
+  assert.match(document.querySelector('main').textContent, /Entry only/);
+  assert.doesNotMatch(document.querySelector('main').textContent, /QA-LAB-SOURCE|No clinical entries/);
+  assert.equal(document.querySelector('[data-op="clinical-history"], [data-op="clinical-review"], [data-op="clinical-edit"]'), null);
+  click('[data-op="clinical-new"]');
+  fill('source_reference', 'QA-ENTRY-ONLY'); fill('observed_at', '2026-11-01T10:00'); fill('result_qa_measurement', '0');
+  await submit(); await submit(); await waitFor(() => !document.querySelector('#record-dialog').open);
+  assert.equal(writes.at(-1).body.payload.results.qa_measurement, 0);
+  assert.match(document.querySelector('main').textContent, /Entry only/);
+  donor.clinical_permissions = grants;
+  await go(`clinical/${donorId}?category=laboratory`);
   user.id = 12;
   click('[data-command="account"]');
   click('[data-command="refresh-session"]');
@@ -164,6 +188,14 @@ test('connected operations review writes, retain uncertain drafts, scope clinica
   click('[data-op="clinical-history"]'); await waitFor(() => document.querySelector('#record-dialog').textContent.includes('Page 1.'));
   click('[data-op="clinical-history"][data-page="2"]'); await waitFor(() => document.querySelector('#record-dialog').textContent.includes('Page 2.'));
   assert.equal(document.querySelector('#record-dialog').open, true); click('#record-dialog [data-op="close"]'); await waitFor(() => !document.querySelector('#record-dialog').open);
+  const originalCatalog = catalog[0];
+  catalog[0] = { ...originalCatalog, format: 'choice', choices: ['Other'] };
+  await go('donors/' + donorId);
+  await go(`clinical/${donorId}?category=laboratory`);
+  click('[data-op="clinical-edit"]');
+  assert.equal(document.querySelector('#record-dialog').open, false);
+  assert.match(document.querySelector('#toast-message').textContent, /choice is no longer listed/);
+  catalog[0] = originalCatalog;
   catalog[0].active = false; click('[data-command="account"]'); click('[data-command="refresh-session"]'); await waitFor(() => document.querySelector('[data-op="clinical-edit"]') && !document.querySelector('#record-dialog').open);
   click('[data-op="clinical-edit"]'); assert.equal(document.querySelector('#record-dialog').open, false); assert.match(document.querySelector('#toast-message').textContent, /retired result fields/);
   await go('alerts'); click('[data-op="acknowledge"]'); await waitFor(() => document.querySelector('#stock-alert-notice').hidden); assert.equal(alertUnread, 0);

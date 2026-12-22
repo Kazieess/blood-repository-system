@@ -31,9 +31,9 @@ function saveError(error, kind) {
   messages.push(...Object.values(error.errors ?? {}).flat());
   if (error.requestId) messages.push('Reference: ' + error.requestId);
   if (error.status === 409) {
-    messages.push(kind === 'withdraw'
-      ? 'A newer publication exists. Close this form and refresh status before continuing.'
-      : 'Your entries are retained. Check the latest record before preparing another change.');
+    if (kind === 'withdraw') messages.push('A newer publication exists. Close this form and refresh status before continuing.');
+    else if (kind === 'clinical') messages.push('Your entries are retained. Check for changes to the record or field definitions before submitting again.');
+    else messages.push('Your entries are retained. Check the latest record before preparing another change.');
   }
   if (error.status === 0 || error.status >= 500) {
     messages.push('The save was not confirmed. Check the saved records before trying again.');
@@ -132,8 +132,12 @@ export class WorkspaceOperations {
         state.donor = donor.data; state.data = records;
       } else {
         state.donor = (await get(`/donors/${enc(id)}`, signal)).data;
-        state.category = params.get('category') || ['screening', 'laboratory', 'eligibility'].find(category => state.donor.clinical_permissions.includes(category + '.read')) || 'screening';
-        state.data = await get(`/donors/${enc(id)}/clinical/${enc(state.category)}${query}`, signal);
+        const grants = state.donor.clinical_permissions ?? [];
+        const categories = view.clinicalCategories(grants);
+        state.category = params.get('category') || categories.find(key => grants.includes(key + '.read')) || categories[0];
+        if (!categories.includes(state.category)) throw new ApiError('This category is outside your assignment.', 403);
+        const path = `/donors/${enc(id)}/clinical/${enc(state.category)}`;
+        state.data = await get(path + (grants.includes(state.category + '.read') ? query : '/form'), signal);
       }
     } else if (section === 'inventory') state.data = await get(id ? `/inventory/${enc(id)}` : '/inventory' + query, signal);
     else if (section === 'assignments') {
@@ -162,7 +166,7 @@ export class WorkspaceOperations {
   }
   profileLinks(donor) {
     const grants = donor.clinical_permissions ?? [];
-    return `<section class="panel padded section-gap"><h2>History & assigned access</h2><p>Completed donations: ${donationCount(donor)}. Historical coverage may be incomplete.</p><div class="ops-actions"><a href="#/donations/${e(donor.id)}" class="button secondary">Donation history</a>${this.allowed('inventory.read') ? `<a href="#/trace/${e(donor.id)}" class="button secondary">Linked blood units</a>` : ''}${grants.some(permission => permission.endsWith('.read')) ? `<a href="#/clinical/${e(donor.id)}" class="button secondary">Restricted clinical records</a>` : ''}${this.allowed('assignments.manage') ? `<a href="#/assignments/${e(donor.id)}" class="button secondary">Manage staff assignments</a>` : ''}</div></section>`;
+    return `<section class="panel padded section-gap"><h2>History & assigned access</h2><p>Completed donations: ${donationCount(donor)}. Historical coverage may be incomplete.</p><div class="ops-actions"><a href="#/donations/${e(donor.id)}" class="button secondary">Donation history</a>${this.allowed('inventory.read') ? `<a href="#/trace/${e(donor.id)}" class="button secondary">Linked blood units</a>` : ''}${view.clinicalCategories(grants).length ? `<a href="#/clinical/${e(donor.id)}" class="button secondary">Restricted clinical records</a>` : ''}${this.allowed('assignments.manage') ? `<a href="#/assignments/${e(donor.id)}" class="button secondary">Manage staff assignments</a>` : ''}</div></section>`;
   }
   links() {
     return `<section class="panel padded section-gap"><h2>Connected operations</h2><nav class="ops-links" aria-label="Operational workspaces">${[['forecasts', 'reports.read'], ['reports', 'reports.read'], ['donation-reports', 'donors.read'], ['publications', 'availability.publish'], ['staff', 'users.manage'], ['inventory', 'inventory.read'], ['assignments', 'assignments.manage'], ['alerts', 'inventory.read'], ['stock-rules', 'alerts.manage'], ['catalog', 'clinical.catalog'], ['backups', 'backups.manage']].filter(([, permission]) => this.allowed(permission)).map(([section]) => `<a class="button secondary" href="#/${section}">${e(view.labels[section])}</a>`).join('')}</nav><p><a class="text-link" href="/recovery#change">Change your password</a></p><p>Donation history and permitted clinical categories are available from each assigned donor profile.</p></section>`;
@@ -277,7 +281,7 @@ export class WorkspaceOperations {
     }
     if (op === 'publication-withdraw') { this.open('Withdraw public snapshot', view.notice('Withdraw this publication from public view. Earlier publications stay hidden.') + view.reason(), { kind: 'withdraw', item, state }, trigger); return; }
     if (op === 'staff-new' || op === 'staff-edit') {
-      const fields = view.input('name', 'Staff display name', item?.name, 'text', 'required minlength="2" maxlength="120"') + (item ? view.notice('Email: ' + item.email) : view.input('email', 'Staff email', '', 'email', 'required maxlength="255"')) + view.select('role', 'Authorized role', [['', 'Choose a role'], ...state.data.roles.map(value => [value, value])], item?.role, 'required') + (item ? view.checkbox('active', 'Account active', item.active) : view.input('password', 'Initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + view.input('password_confirmation', 'Confirm initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"')) + view.input('current_password', 'Your current administrator password', '', 'password', 'required autocomplete="current-password"') + view.reason() + view.notice('A password needs 12+ characters, uppercase and lowercase letters, a number and a symbol. Changing access removes donor assignments; Red Cross Administrators must grant any new assignments explicitly.');
+      const fields = view.input('name', 'Staff display name', item?.name, 'text', 'required minlength="2" maxlength="120"') + (item ? view.notice('Email: ' + item.email) : view.input('email', 'Staff email', '', 'email', 'required maxlength="254"')) + view.select('role', 'Authorized role', [['', 'Choose a role'], ...state.data.roles.map(value => [value, value])], item?.role, 'required') + (item ? view.checkbox('active', 'Account active', item.active) : view.input('password', 'Initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"') + view.input('password_confirmation', 'Confirm initial password', '', 'password', 'required minlength="12" maxlength="128" autocomplete="new-password"')) + view.input('current_password', 'Your current administrator password', '', 'password', 'required autocomplete="current-password"') + view.reason() + view.notice('A password needs 12 to 128 characters, uppercase and lowercase letters, a number and a symbol. Changing access removes donor assignments; Red Cross Administrators must grant any new assignments explicitly.');
       this.open(item ? 'Update staff account' : 'Create staff account', fields, { kind: 'staff', item, state }, trigger); return;
     }
     if (op === 'donation-new' || op === 'donation-edit') {
@@ -302,8 +306,15 @@ export class WorkspaceOperations {
     }
     if (op === 'assignment-new' || op === 'assignment-edit') {
       const directory = state.directory;
-      const choices = item ? [[item.user_id, directory.staff.find(person => person.id === item.user_id)?.name ?? `Staff ${item.user_id}`]] : directory.staff.map(person => [person.id, person.name]);
-      const fields = view.select('user_id', 'Assigned staff', choices, item?.user_id, 'required') + view.checkbox('revoke', 'Revoke this staff assignment', item?.active === false) + '<fieldset class="full"><legend>Separate clinical permissions</legend><p>Review requires both View and Review. Only grant the actions this staff member is authorized to perform.</p>' + directory.clinical_permissions.map(permission => view.checkbox('grant_' + permission.replace('.', '_'), permission.split('.').map(view.titleCase).join(' · '), item?.clinical_permissions?.includes(permission))).join('') + '</fieldset>' + view.reason();
+      const existing = new Set(state.data.data.map(row => row.user_id));
+      const choices = item
+        ? [[item.user_id, directory.staff.find(person => person.id === item.user_id)?.name ?? `Staff ${item.user_id}`]]
+        : [['', 'Choose a staff member'], ...directory.staff.filter(person => !existing.has(person.id)).map(person => [person.id, person.name])];
+      if (!item && choices.length === 1) {
+        this.context.toast('No new staff are available. Edit an existing assignment to change or restore access.');
+        return;
+      }
+      const fields = view.select('user_id', 'Assigned staff', choices, item?.user_id, 'required') + (item ? view.checkbox('revoke', 'Revoke this staff assignment', item.active === false) : '') + '<fieldset class="full"><legend>Separate clinical permissions</legend><p>Review requires both Read and Review. Only grant the actions this staff member is authorized to perform.</p>' + directory.clinical_permissions.map(permission => view.checkbox('grant_' + permission.replace('.', '_'), permission.split('.').map(view.titleCase).join(' · '), item?.clinical_permissions?.includes(permission))).join('') + '</fieldset>' + view.reason();
       this.open('Assign donor access', fields, { kind: 'assignment', item, state }, trigger); return;
     }
     if (op === 'rule-new' || op === 'rule-edit') {
@@ -317,7 +328,14 @@ export class WorkspaceOperations {
     if (op === 'clinical-new' || op === 'clinical-edit') {
       const payload = item?.payload ?? {};
       if (item && state.category === 'laboratory' && Object.keys(payload.results ?? {}).some(key => !state.data.catalog.some(field => field.key === key))) { this.context.toast('This entry contains retired result fields. An administrator must restore the approved definitions before a correction can preserve all results.'); return; }
-      const fields = (item ? view.notice(item.donation_id ? `Linked donation: ${item.donation_id}` : 'Donor-level record, no donation association.') : view.input('donation_id', 'Donation UUID (optional, same donor only)', '', 'text', 'maxlength="36"')) + view.input('source_reference', 'Source document reference', item?.source_reference, 'text', 'required maxlength="120"') + view.input('observed_at', 'Observed / recorded source time (PHT)', view.phtInput(item?.observed_at), 'datetime-local', 'required') + (state.category === 'laboratory' ? state.data.catalog.map(field => field.format === 'choice' ? view.select('result_' + field.key, field.label, [['', 'Choose / not entered'], ...field.choices.map(choice => [choice, choice])], payload.results?.[field.key], field.required ? 'required' : '') : view.input('result_' + field.key, field.label + (field.unit ? ` (${field.unit})` : ''), payload.results?.[field.key], field.format === 'number' ? 'number' : 'text', `${field.required ? 'required' : ''} ${field.format === 'number' ? 'step="any"' : 'maxlength="1000"'}`)).join('') : view.select('decision', 'Staff-recorded status / decision', state.category === 'screening' ? ['pending', 'recorded', 'requires_review'] : ['not_assessed', 'eligible', 'deferred', 'not_eligible'], payload.decision) + (state.category === 'eligibility' ? view.input('deferred_until', 'Staff-entered deferral date (if deferred)', payload.deferred_until, 'date') : '')) + view.area('notes', 'Restricted notes', payload.notes, `${state.category === 'laboratory' ? '' : 'required'} maxlength="5000"`) + (item ? view.reason() : '') + view.notice('Record approved information only. Saving does not establish suitability, release approval or an automatic end to deferral.');
+      if (item && state.category === 'laboratory' && state.data.catalog.some(field => {
+        const recorded = payload.results?.[field.key];
+        return field.format === 'choice' && recorded != null && !field.choices.includes(recorded);
+      })) {
+        this.context.toast('A recorded choice is no longer listed. Ask the catalog administrator to review it before correcting the entry.');
+        return;
+      }
+      const fields = (item ? view.notice(item.donation_id ? `Linked donation: ${item.donation_id}` : 'Donor-level record, no donation association.') : view.input('donation_id', 'Donation UUID (optional, same donor only)', '', 'text', 'maxlength="36"')) + view.input('source_reference', 'Source document reference', item?.source_reference, 'text', 'required maxlength="120"') + view.input('observed_at', 'Observed / recorded source time (PHT)', view.phtInput(item?.observed_at, true), 'datetime-local', 'required step="1"') + (state.category === 'laboratory' ? state.data.catalog.map(field => field.format === 'choice' ? view.select('result_' + field.key, field.label, [['', 'Choose / not entered'], ...field.choices.map(choice => [choice, choice])], payload.results?.[field.key], field.required ? 'required' : '') : view.input('result_' + field.key, field.label + (field.unit ? ` (${field.unit})` : ''), payload.results?.[field.key], field.format === 'number' ? 'number' : 'text', `${field.required ? 'required' : ''} ${field.format === 'number' ? 'step="any"' : 'maxlength="1000"'}`)).join('') : view.select('decision', 'Staff-recorded status / decision', [['', 'Choose the recorded status'], ...(state.category === 'screening' ? ['pending', 'recorded', 'requires_review'] : ['not_assessed', 'eligible', 'deferred', 'not_eligible'])], payload.decision, 'required') + (state.category === 'eligibility' ? view.input('deferred_until', 'Staff-entered deferral date (if deferred)', payload.deferred_until, 'date') : '')) + view.area('notes', 'Restricted notes', payload.notes, `${state.category === 'laboratory' ? '' : 'required'} maxlength="5000"`) + (item ? view.reason() : '') + view.notice('Record approved information only. Saving does not establish suitability, release approval or an automatic end to deferral.');
       if (state.category === 'laboratory' && !state.data.catalog.length) { this.context.toast('Configure the approved laboratory catalog first.'); return; }
       this.open(item ? 'Correct clinical entry' : 'Record clinical entry', fields, { kind: 'clinical', item, state }, trigger); return;
     }
@@ -364,7 +382,10 @@ export class WorkspaceOperations {
     if (kind === 'catalog') return { ...(item ? { id: item.id } : {}), version: item?.version ?? 0, key: values.key, label: values.label, format: values.format, unit: values.unit || null, reference_text: values.reference_text || null, choices: values.format === 'choice' ? values.choices.split('\n').map(value => value.trim()).filter(Boolean) : [], required: values.required === 'on', active: values.active === 'on', reason: values.reason };
     if (kind === 'clinical') {
       const payload = state.category === 'laboratory' ? { results: Object.fromEntries(state.data.catalog.map(field => [field.key, values['result_' + field.key] === '' ? null : field.format === 'number' ? Number(values['result_' + field.key]) : values['result_' + field.key]])), notes: values.notes } : { decision: values.decision, notes: values.notes, ...(values.deferred_until ? { deferred_until: values.deferred_until } : {}) };
-      return { ...(!item && values.donation_id ? { donation_id: values.donation_id } : {}), source_reference: values.source_reference, observed_at: toInstant(values.observed_at), payload, ...(item ? { version: item.version, reason: values.reason } : {}) };
+      const catalog = state.category === 'laboratory'
+        ? { catalog_versions: Object.fromEntries(state.data.catalog.map(field => [field.key, field.version])) }
+        : {};
+      return { ...catalog, ...(!item && values.donation_id ? { donation_id: values.donation_id } : {}), source_reference: values.source_reference, observed_at: toInstant(values.observed_at), payload, ...(item ? { version: item.version, reason: values.reason } : {}) };
     }
     if (kind === 'review') return { version: item.version, reason: values.reason };
     if (kind === 'restore') return { isolated_copy_confirmed: values.isolated_copy_confirmed === 'on' };

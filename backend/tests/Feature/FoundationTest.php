@@ -292,13 +292,27 @@ class FoundationTest extends TestCase
         $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('status', 'ok');
     }
 
+    public function test_local_staff_creation_rejects_passwords_over_the_workspace_limit(): void
+    {
+        $long = str_repeat('QA-test9!', 15);
+        $this->artisan('app:create-user')
+            ->expectsQuestion('Staff display name (use fictional details during development)', 'Fictional Staff')
+            ->expectsQuestion('Email address', 'staff@example.test')
+            ->expectsChoice('Role', 'Red Cross Administrator', Role::NAMES)
+            ->expectsQuestion('Password (12 to 128 characters, upper/lowercase, number, symbol)', $long)
+            ->expectsQuestion('Confirm password', $long)
+            ->assertFailed();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
     public function test_staff_provisioning_hashes_the_password_and_records_an_audit(): void
     {
         $this->artisan('app:create-user')
             ->expectsQuestion('Staff display name (use fictional details during development)', 'Fictional Staff')
             ->expectsQuestion('Email address', 'staff@example.test')
             ->expectsChoice('Role', 'Red Cross Administrator', Role::NAMES)
-            ->expectsQuestion('Password (12+ characters, upper/lowercase, number, symbol)', 'Fictional-Only-123!')
+            ->expectsQuestion('Password (12 to 128 characters, upper/lowercase, number, symbol)', 'Fictional-Only-123!')
             ->expectsQuestion('Confirm password', 'Fictional-Only-123!')
             ->assertSuccessful();
         $user = User::where('email', 'staff@example.test')->firstOrFail();

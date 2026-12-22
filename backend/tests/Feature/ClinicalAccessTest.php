@@ -80,6 +80,36 @@ class ClinicalAccessTest extends TestCase
         $this->assertDatabaseCount('clinical_revisions', 2);
     }
 
+    public function test_entry_form_exposes_only_active_fields_for_the_assigned_write_category(): void
+    {
+        $admin = $this->staff();
+        $operator = $this->staff('Red Cross Personnel');
+        $donor = Donor::factory()->create(['created_by' => $admin->id, 'updated_by' => $admin->id]);
+        $this->signIn($admin);
+        $field = ['version' => 0, 'key' => 'qa_entry', 'label' => 'QA value', 'format' => 'text', 'required' => true, 'active' => true, 'reason' => 'QA definition'];
+        $this->postJson('/api/v1/clinical-catalog', $field)->assertOk();
+        $this->postJson('/api/v1/clinical-catalog', [...$field, 'key' => 'qa_retired', 'active' => false])->assertOk();
+
+        $path = '/api/v1/donors/'.$donor->id.'/clinical/laboratory';
+        $this->signIn($operator);
+        $this->getJson($path.'/form')->assertNotFound();
+        $this->grant($donor, $operator, ['laboratory.read']);
+        $this->getJson($path.'/form')->assertForbidden();
+        $this->grant($donor, $operator, ['laboratory.write', 'screening.write']);
+        $this->getJson('/api/v1/donors/'.$donor->id.'/clinical/screening/form')->assertExactJson(['catalog' => []]);
+        $this->getJson('/api/v1/donors/'.$donor->id.'/clinical/eligibility/form')->assertForbidden();
+        $form = $this->getJson($path.'/form')->assertOk()->assertJsonCount(1, 'catalog')->assertJsonPath('catalog.0.key', 'qa_entry')->json();
+        $this->assertSame(['catalog'], array_keys($form));
+        $body = [...$this->body(), 'catalog_versions' => ['qa_entry' => 1], 'payload' => ['results' => ['qa_entry' => 'QA value']]];
+        $receipt = $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->assertSame(['id', 'version', 'status'], array_keys($receipt));
+        $this->getJson($path.'/form')->assertExactJson($form);
+        $this->getJson($path)->assertForbidden();
+        $this->getJson($path.'/'.$receipt['id'].'/history')->assertForbidden();
+        $this->grant($donor, $operator, []);
+        $this->getJson($path.'/form')->assertForbidden();
+    }
+
     public function test_independent_review_correction_and_encrypted_history_preserve_provenance(): void
     {
         $author = $this->staff();
@@ -125,6 +155,26 @@ class ClinicalAccessTest extends TestCase
         $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->assertJsonPath('data.payload.definitions.0.label', 'Fictional QA measurement');
         $this->getJson($path)->assertOk()->assertJsonPath('data.0.payload.results.qa_result', 12.5);
         $this->getJson('/api/v1/donors/'.$donor->id.'/clinical/eligibility')->assertForbidden();
+    }
+
+    public function test_stale_laboratory_form_cannot_save_under_changed_definitions(): void
+    {
+        $admin = $this->staff();
+        $donor = Donor::factory()->create(['created_by' => $admin->id, 'updated_by' => $admin->id]);
+        $this->grant($donor, $admin, ['laboratory.write', 'laboratory.read']);
+        $this->signIn($admin);
+        $path = '/api/v1/donors/'.$donor->id.'/clinical/laboratory';
+        $field = ['version' => 0, 'key' => 'qa_result', 'label' => 'QA result', 'format' => 'number', 'unit' => 'QA units', 'required' => true, 'active' => true, 'reason' => 'QA definition'];
+        $id = $this->postJson('/api/v1/clinical-catalog', $field)->assertOk()->json('data.id');
+        $body = [...$this->body(), 'catalog_versions' => ['qa_result' => 1], 'payload' => ['results' => ['qa_result' => 5]]];
+        $record = $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->postJson('/api/v1/clinical-catalog', [...$field, 'id' => $id, 'version' => 1, 'unit' => 'Revised units'])->assertOk();
+        $this->postJson($path, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->patchJson($path.'/'.$record['id'], [...$body, 'version' => 1, 'reason' => 'QA correction'])->assertConflict();
+        $this->assertDatabaseCount('clinical_entries', 1);
+        $this->assertDatabaseCount('clinical_revisions', 1);
+        $this->getJson($path)->assertJsonPath('data.0.payload.definitions.0.unit', 'QA units');
+        $this->postJson($path, [...$body, 'catalog_versions' => ['qa_result' => 2]], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
     }
 
     public function test_retired_laboratory_fields_cannot_be_silently_dropped_by_a_correction(): void

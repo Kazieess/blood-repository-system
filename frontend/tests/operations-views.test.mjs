@@ -10,6 +10,9 @@ test('clinical values and historical definitions escape private entered content'
 test('Philippine input timestamps round-trip and invalid values remain safe', () => {
   assert.equal(toInstant('2026-11-09T08:30'), '2026-11-09T00:30:00.000Z');
   assert.equal(view.phtInput('2026-11-09T00:30:00Z'), '2026-11-09T08:30');
+  const time = view.phtInput('2026-11-09T16:30:45Z', true);
+  assert.equal(time, '2026-11-10T00:30:45');
+  assert.equal(toInstant(time), '2026-11-09T16:30:45.000Z');
   assert.equal(view.phtInput('invalid'), '');
 });
 test('operations lists have semantic mobile cards as well as desktop records', () => {

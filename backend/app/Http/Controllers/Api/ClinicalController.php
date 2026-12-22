@@ -56,6 +56,19 @@ class ClinicalController extends Controller
         AuditLog::create(['actor_id' => $request->user()->id, 'action' => $action, 'subject_id' => $subject, 'changed_fields' => ['clinical_record'], 'request_id' => $request->attributes->get('request_id')]);
     }
 
+    public function entryForm(Request $request, string $donor, string $category): JsonResponse
+    {
+        $this->permit($request, $donor, $category, 'write');
+
+        // Entry-only accounts need field definitions, never records or counts.
+        $catalog = $category === 'laboratory'
+            ? ClinicalField::where('active', true)->orderBy('id')
+                ->get(['key', 'label', 'format', 'unit', 'required', 'choices', 'version'])
+            : [];
+
+        return response()->json(['catalog' => $catalog]);
+    }
+
     public function index(Request $request, string $donor, string $category): JsonResponse
     {
         $this->permit($request, $donor, $category, 'read');
@@ -83,6 +96,14 @@ class ClinicalController extends Controller
         $input = $request->validate(['source_reference' => ['required', 'string', 'max:120'], 'observed_at' => ['required', 'date', 'before_or_equal:now', 'regex:/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/'], 'payload' => ['required', 'array', 'max:10']]);
         if ($category === 'laboratory') {
             $catalog = ClinicalField::where('active', true)->orderBy('id')->get();
+            if ($request->has('catalog_versions')) {
+                $versions = $request->validate(['catalog_versions' => ['present', 'array'], 'catalog_versions.*' => ['required', 'integer', 'min:1']]);
+                $expected = array_map('intval', $versions['catalog_versions']);
+                $current = $catalog->pluck('version', 'key')->map(fn ($version) => (int) $version)->all();
+                ksort($expected);
+                ksort($current);
+                abort_unless($expected === $current, 409, 'The laboratory definitions changed. Refresh the form and review the current fields.');
+            }
             abort_if($catalog->isEmpty(), 422, 'An authorized administrator must configure the laboratory catalog first.');
             $rules = ['payload' => ['required', 'array:results,notes'], 'payload.notes' => ['nullable', 'string', 'max:5000'], 'payload.results' => ['required', 'array:'.$catalog->pluck('key')->implode(',')]];
             foreach ($catalog as $field) {
