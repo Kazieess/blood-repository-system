@@ -20,11 +20,11 @@ export function checkbox(name, label, checked = false, extra = '') {
   return `<label class="checkbox-field full" data-label="${e(label)}"><input type="checkbox" name="${e(name)}" ${checked ? 'checked' : ''} ${extra}><span>${e(label)}<span class="field-error" data-error="${e(name)}"></span></span></label>`;
 }
 export const reason = () => area('reason', 'Reason / recordkeeping context', '', 'required minlength="3" maxlength="500"');
-export function phtInput(instant) {
+export function phtInput(instant, includeSeconds = false) {
   if (!instant) return '';
   if (Number.isNaN(new Date(instant).getTime())) return '';
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(instant)).map(item => [item.type, item.value]));
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(instant)).map(item => [item.type, item.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}${includeSeconds && parts.second !== '00' ? ':' + parts.second : ''}`;
 }
 const filters = (section, fields, reset = section) => `<form class="filters" data-filter-form="${e(section)}">${fields}<button class="button secondary">Apply filters</button><a href="#/${e(reset)}" class="text-link">Reset</a></form>`;
 const wrap = html => `<section class="panel padded">${html}</section>`;
@@ -101,7 +101,7 @@ export function assignments(state) {
   const { id, data, params } = state;
   if (!id) return `${heading('RED CROSS ADMINISTRATION', 'Assign access with intent.', 'This queue shows record references without revealing unassigned donor details.')}${wrap(filters('assignments', input('donor_id', 'Exact donor reference', params.get('donor_id'), 'search')) + records(['Donor reference', 'Assignment records', 'Manage'], data.data.map(row => [e(row.id), e(row.assignments_count), `<a href="#/assignments/${e(row.id)}" class="button secondary">Manage assignments</a>`]), 'Reference-only assignment queue') + paging(data, params, 'assignments'))}`;
   const staff = state.directory.staff;
-  return `<a class="back-link" href="#/assignments">Back to assignment queue</a>${heading('RECORD ACCESS', 'Staff assignments', id, action('Assign staff', 'assignment-new', '', true))}${notice('Ordinary assignment grants permitted donor and donation access. Clinical read, write and review grants are separate. Revocation applies to subsequent requests.')}${wrap(records(['Staff', 'State', 'Clinical grants', 'Manage'], data.data.map(row => [e(staff.find(person => person.id === row.user_id)?.name ?? `Staff ${row.user_id}`), row.active ? 'Active' : 'Revoked', e(row.clinical_permissions?.join(', ') || 'None'), action('Edit / revoke', 'assignment-edit', row.user_id)]), 'Donor access assignments'))}`;
+  return `<a class="back-link" href="#/assignments">Back to assignment queue</a>${heading('RECORD ACCESS', 'Staff assignments', id, action('Assign staff', 'assignment-new', '', true))}${notice('Ordinary assignment grants permitted donor and donation access. Clinical read, write and review grants are separate. Revocation applies to subsequent requests.')}${wrap(records(['Staff', 'State', 'Clinical grants', 'Manage'], data.data.map(row => [e(staff.find(person => person.id === row.user_id)?.name ?? `Staff ${row.user_id}`), row.active ? 'Active' : 'Revoked', e(row.clinical_permissions?.join(', ') || 'None'), action(row.active ? 'Edit / revoke' : 'Edit / restore', 'assignment-edit', row.user_id)]), 'Donor access assignments'))}`;
 }
 export function alerts(state, canManage) {
   const { data, params } = state;
@@ -111,11 +111,27 @@ export function stockRules(state) {
   const { data, params } = state;
   return `${heading('ALERT CONFIGURATION', 'Stock rules', 'Set an approved threshold and responsible recipients for each exact scope.', action('Add rule', 'rule-new', '', true))}${notice('No thresholds are assumed. Zero available is out-of-stock; a positive count at or below your threshold is low stock. Scope names must match inventory exactly.')}${wrap(records(['Scope', 'Threshold', 'Recipients', 'State', 'Manage'], data.data.map(row => [`${e(row.blood_type)} · ${e(row.component)}<small class="cell-note">${e(row.location)}</small>`, row.threshold, e(row.recipient_ids.map(id => data.staff.find(item => item.id === id)?.name ?? `Staff ${id}`).join(', ')), row.active ? 'Active' : 'Disabled', action('Edit rule', 'rule-edit', row.id)]), 'Configured stock scopes') + paging(data, params, 'stock-rules'))}`;
 }
+export function clinicalCategories(grants) {
+  return ['screening', 'laboratory', 'eligibility'].filter(key => grants.includes(key + '.read') || grants.includes(key + '.write'));
+}
+
 export function clinical(state, user) {
   const { donor, id, category, data } = state;
   const grants = donor.clinical_permissions ?? [];
   const can = action => grants.includes(`${category}.${action}`);
-  return `<a class="back-link" href="#/donors/${e(id)}">Back to donor profile</a>${heading('RESTRICTED CLINICAL RECORDS', `${titleCase(category)} · ${donor.name}`, 'Staff-recorded information and source references. No automated clinical interpretation.', can('write') ? action('Record entry', 'clinical-new', '', true) : '')}<nav class="ops-tabs" aria-label="Clinical categories">${['screening', 'laboratory', 'eligibility'].filter(value => grants.includes(value + '.read')).map(value => `<a class="button secondary" href="#/clinical/${e(id)}?category=${value}" ${value === category ? 'aria-current="page"' : ''}>${titleCase(value)}</a>`).join('')}</nav>${category === 'laboratory' && !data.catalog.length ? notice('The laboratory catalog is empty. A Red Cross Administrator must define approved fields before a result can be recorded.') : ''}${data.data.length ? data.data.map(item => `<article class="panel padded section-gap"><div class="section-heading"><div><h2>${e(item.source_reference)}</h2><p>${e(timestamp(item.observed_at))} · ${e(titleCase(item.status))} · Version ${item.version}</p></div><div class="ops-actions">${can('write') ? action('Correct entry', 'clinical-edit', item.id) : ''}${can('review') && item.status === 'recorded' && (data.allow_self_review || item.updated_by !== user.id) ? action('Review entry', 'clinical-review', item.id) : ''}${action('Revision history', 'clinical-history', item.id)}</div></div>${clinicalValues(item.payload)}<p class="workspace-muted">Recorded by staff ${e(item.recorded_by)} · Latest editor ${e(item.updated_by)}${item.reviewed_by ? ` · Reviewed by staff ${e(item.reviewed_by)} on ${e(timestamp(item.reviewed_at))}` : ' · Awaiting review'}</p></article>`).join('') : wrap('<div class="empty-state"><h2>No clinical entries recorded.</h2><p>Only permitted staff can enter or view this category.</p></div>')}${paging(data, state.params, `clinical/${id}`)}`;
+  const missingFields = category === 'laboratory' && !data.catalog.length;
+  const create = can('write') && !missingFields ? action('Record entry', 'clinical-new', '', true) : '';
+  const tabs = clinicalCategories(grants).map(value =>
+    `<a class="button secondary" href="#/clinical/${e(id)}?category=${value}" ${value === category ? 'aria-current="page"' : ''}>${titleCase(value)}</a>`
+  ).join('');
+  const header = `<a class="back-link" href="#/donors/${e(id)}">Back to donor profile</a>
+    ${heading('RESTRICTED CLINICAL RECORDS', `${titleCase(category)} · ${donor.name}`, 'Staff-recorded information and source references. No automated clinical interpretation.', create)}
+    <nav class="ops-tabs" aria-label="Clinical categories">${tabs}</nav>
+    ${missingFields ? notice('The laboratory catalog is empty. A Red Cross Administrator must define approved fields before a result can be recorded.') : ''}`;
+  if (!can('read')) {
+    return header + notice('Entry only. Your assignment permits new submissions. Viewing existing entries and revision history requires separate access.');
+  }
+  return `${header}${data.data.length ? data.data.map(item => `<article class="panel padded section-gap"><div class="section-heading"><div><h2>${e(item.source_reference)}</h2><p>${e(timestamp(item.observed_at))} · ${e(titleCase(item.status))} · Version ${item.version}</p></div><div class="ops-actions">${can('write') ? action('Correct entry', 'clinical-edit', item.id) : ''}${can('review') && item.status === 'recorded' && (data.allow_self_review || item.updated_by !== user.id) ? action('Review entry', 'clinical-review', item.id) : ''}${action('Revision history', 'clinical-history', item.id)}</div></div>${clinicalValues(item.payload)}<p class="workspace-muted">Recorded by staff ${e(item.recorded_by)} · Latest editor ${e(item.updated_by)}${item.reviewed_by ? ` · Reviewed by staff ${e(item.reviewed_by)} on ${e(timestamp(item.reviewed_at))}` : ' · Awaiting review'}</p></article>`).join('') : wrap('<div class="empty-state"><h2>No clinical entries recorded.</h2><p>Only permitted staff can enter or view this category.</p></div>')}${paging(data, state.params, `clinical/${id}`)}`;
 }
 export function clinicalValues(payload) {
   const definitions = payload.definitions ?? [];

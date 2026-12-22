@@ -71,7 +71,7 @@ Answer the interactive prompts. A useful first account is:
 | Staff display name | `QA Red Cross Admin` |
 | Email | `qa.rcadmin@example.test` |
 | Role | Choose `Red Cross Administrator` |
-| Password | Choose your own: at least 12 characters, uppercase and lowercase letters, a number and a symbol |
+| Password | Use 12 to 128 characters, including uppercase and lowercase letters, a number and a symbol. |
 | Confirm password | Enter the same password again |
 
 Password entry is hidden. No default login or shared password is provided. Do not paste a password into a command or this document. Skip account creation if you already have a working account; an existing email cannot be registered again.
@@ -186,6 +186,16 @@ Create additional fictional accounts using the same `-Action user` command, each
 - [ ] As Report Viewer, verify inventory/expiry reports work while donor details and donation reports remain denied.
 
 Red Cross Administrators manage explicit assignments through a reference-only queue. Existing records begin assigned to their creator; new records receive the creator assignment under the provisioned create permission. Clinical actions require separate grants. System Administrator has audit and technical backups without operational donor access. See [the current matrix](../docs/backend/OPERATIONS.md).
+
+### Entry-only clinical assignment
+
+Use fictional accounts in separate browser profiles. Grant a staff member only the laboratory write permission on one assigned donor. Use an isolated workspace with a fictional active laboratory field.
+
+- [ ] Confirm that the staff selector starts blank and omits existing assignments. Use Edit / restore for a revoked assignment.
+- [ ] Open the assigned donor as the writer. Verify that the laboratory page shows Entry only without results, totals, history or review controls.
+- [ ] Submit one fictional entry. Confirm that the writer receives a receipt and the authorized reader can see the entry once.
+- [ ] Open another entry form. Have the administrator edit the field label before the writer confirms. Expect a conflict, a retained draft and no new entry. Reopen the form to review the current label.
+- [ ] Revoke the assignment and confirm that reopening the form is denied.
 
 ## 6. Public pages and forecasts
 
