@@ -78,6 +78,7 @@ Route::prefix('api/v1')->name('api.v1.')->group(function (): void {
         Route::get('/clinical-catalog', [ClinicalController::class, 'catalog']);
         Route::post('/clinical-catalog', [ClinicalController::class, 'saveCatalog']);
         Route::get('/donors/{donor}/clinical/{category}', [ClinicalController::class, 'index'])->whereUuid('donor');
+        Route::get('/donors/{donor}/clinical/{category}/form', [ClinicalController::class, 'entryForm'])->whereUuid('donor');
         Route::post('/donors/{donor}/clinical/{category}', [ClinicalController::class, 'store'])->whereUuid('donor');
         Route::patch('/donors/{donor}/clinical/{category}/{entry}', [ClinicalController::class, 'update'])->whereUuid('donor')->whereUuid('entry');
         Route::post('/donors/{donor}/clinical/{category}/{entry}/review', [ClinicalController::class, 'review'])->whereUuid('donor')->whereUuid('entry');
