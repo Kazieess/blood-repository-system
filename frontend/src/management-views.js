@@ -64,7 +64,7 @@ export function publications({ data }) {
     : '<p>No availability updates have been published.</p>';
   return heading('PUBLIC AVAILABILITY', 'Publish approved stock counts', 'Publish a selected storage location under an approved public label. No donor records or bag references are published.', controls)
     + notice(data.locations.length
-      ? 'Only the latest publication can appear publicly. Stock changes or the first included expiry make it stale. Withdrawing it keeps earlier publications hidden.'
+      ? 'Publish all intended banks together. Each publication replaces the previous one. Stock changes or the first included expiry make it stale. Withdrawing it keeps earlier publications hidden.'
       : 'Register inventory at a storage location before preparing a publication.')
     + `<p>${data.checked_at ? 'Status checked ' + e(timestamp(data.checked_at)) + ' · ' : ''}<button class="text-button" data-command="retry">Refresh status</button> · <a class="text-link" href="/availability" target="_blank" rel="noopener">View public availability</a></p>`
     + wrap(history);

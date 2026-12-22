@@ -13,6 +13,15 @@ test('weekly totals and accessible daily values handle zero estimates', () => {
   assert.equal(html.match(/class="sr-only">units/g).length, 7);
 });
 
+test('unverified history shows recorded activity without estimating releases', () => {
+  const data = { status: 'insufficient_data', scope: ready().data.scope, activity: { from: '2025-12-02', through: '2026-12-01', units: 3, release_days: 2, last_seven_days: 1 } };
+  const html = releaseForecast({ data: { data } });
+  assert.match(html, /Test location/);
+  assert.match(html, /Days with releases<\/dt><dd>2/);
+  assert.match(html, /last 7 completed days<\/dt><dd>1/);
+  assert.doesNotMatch(html, /Next seven days/);
+});
+
 test('forecasts show real estimates, baseline selection, evaluation and advisory limits', () => {
   const html = releaseForecast({ data: ready() });
   assert.match(html, /Recent-average baseline/);

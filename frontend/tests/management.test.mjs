@@ -18,7 +18,7 @@ test('connected management reviews publications and accounts without exposing pa
   if(method!=='GET')writes.push({route,body,key:options.headers['Idempotency-Key']});
   if(route==='/api/v1/staff'){if(method==='POST'){users.push({...body,id:2,version:1,active:true});return reply({data:users[0]},201)}return reply({...collection(users),roles:['Red Cross Personnel','System Administrator']})}
   if(route==='/api/v1/staff/2/password')return reply({data:{id:2,version:2,password_updated:true}});
-  if(route==='/api/v1/publications'){if(method==='POST'){publications.push({id:'snapshot',state:'available',payload:[],published_at:new Date().toISOString(),valid_until:new Date(Date.now()+60000).toISOString()});return reply({data:publications[0]},201)}return reply({data:publications,locations:['QA Store']})}
+  if(route==='/api/v1/publications'){if(method==='POST'){publications.push({id:'snapshot',state:'available',payload:[],published_at:new Date().toISOString(),valid_until:new Date(Date.now()+60000).toISOString()});return reply({data:publications[0]},201)}return reply({data:publications,locations:['QA Store','Other store']})}
   if(route.endsWith('/withdraw')){publications[0].state='withdrawn';publications[0].withdrawn_at=new Date().toISOString();return reply({message:'Withdrawn'})}
   if(route==='/api/v1/reports/inventory')return reply({...collection([{blood_type:'O+',component:'QA Component',location:'QA Store',stock_state:'available',units:3}]),scope:'Inventory aggregates',generated_at:new Date().toISOString()});
   throw new Error('Unexpected fixture request '+route);
@@ -48,7 +48,9 @@ test('connected management reviews publications and accounts without exposing pa
  assert.equal(writes.at(-1).body.version,1);
  browser.location.hash='#/publications';await wait(()=>document.querySelector('[data-op="publication-new"]'));
  click('[data-op="publication-new"]');fill('public_label','QA Public Center');fill('valid_minutes','20');fill('public_hours','Mon-Fri 09:00-16:00');fill('reason','Fictional publication');document.querySelector('[name="confirmed"]').checked=true;
+ click('[data-op="bank-add"]'); fill('location_0','Other store'); fill('public_label_0','QA Second Bank');
  await submit();assert.equal(publications.length,0);assert.match(document.querySelector('.ops-review').textContent,/Mon-Fri/);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
+ assert.deepEqual(writes.at(-1).body.additional_banks,[{location:'Other store',public_label:'QA Second Bank'}]);
  click('[data-op="publication-withdraw"]');fill('reason','Fictional withdrawal');await submit();await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.ok(publications[0].withdrawn_at);
  browser.location.hash='#/reports';await wait(()=>document.querySelector('#main').textContent.includes('QA Component'));assert.ok(document.querySelector('[data-op="report-export"]'));
  const report = document.querySelector('[data-filter-form="reports"]');

@@ -22,7 +22,19 @@ test('publication expiry follows server time and deducts time in transit', () =>
   assert.equal(publicationLifetime(snapshot, 1000), 0);
   assert.equal(publicationLifetime({ ...snapshot, checked_at: 'invalid' }), 0);
   assert.equal(publicationLifetime({ ...snapshot, state: 'unavailable' }), 0);
-  assert.match(availabilityView(snapshot), /No units in this publication/);
+  assert.match(availabilityView(snapshot), /Refresh availability/);
+  assert.doesNotMatch(availabilityView(snapshot), /No units in this publication|Valid until|Last published/);
+});
+
+test('bank selection keeps counts separate and hides unrelated contact information', () => {
+  const snapshot = { state: 'available', valid_until: new Date(Date.now() + 60000).toISOString(),
+    facility_contact: { banks: ['North', 'South', 'East'], label: 'North', phone: '+12025550100' },
+    data: [{ location: 'North', units: 3, component: 'A', blood_type: 'A+' }, { location: 'South', units: 1, component: 'B', blood_type: 'O-' }] };
+  assert.match(availabilityView(snapshot), /3 bags available/);
+  assert.match(availabilityView(snapshot), /0 bags available/);
+  const selected = availabilityView(snapshot, 'South');
+  assert.match(selected, /1 bag available/);
+  assert.doesNotMatch(selected, /tel:|3 bags available|0 bags available/);
 });
 
 test('public availability hides stale counts and escapes approved labels', () => {

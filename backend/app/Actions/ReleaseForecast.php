@@ -25,18 +25,8 @@ class ReleaseForecast
 
     private const RIDGE_WEIGHT = 4;
 
-    public function generate(): array
+    private function dailyReleases(array $scope, CarbonImmutable $start, CarbonImmutable $end): array
     {
-        $coverage = $this->coverage();
-        if ($coverage === null) {
-            return $this->missing();
-        }
-        [$scope, $start, $end] = $coverage;
-        $today = CarbonImmutable::today(self::ZONE);
-        if ($end->lt($today->subDay())) {
-            return $this->state('stale', 'Verify recording coverage through the most recent completed Philippine day.');
-        }
-
         $counts = [];
         for ($day = $start; $day->lte($end); $day = $day->addDay()) {
             $counts[$day->toDateString()] = 0;
@@ -61,6 +51,23 @@ class ReleaseForecast
             $date = CarbonImmutable::parse($event->created_at, 'UTC')->setTimezone(self::ZONE)->toDateString();
             $counts[$date]++;
         }
+
+        return $counts;
+    }
+
+    public function generate(): array
+    {
+        $coverage = $this->coverage();
+        if ($coverage === null) {
+            return $this->missing();
+        }
+        [$scope, $start, $end] = $coverage;
+        $today = CarbonImmutable::today(self::ZONE);
+        if ($end->lt($today->subDay())) {
+            return $this->state('stale', 'Verify recording coverage through the most recent completed Philippine day.');
+        }
+
+        $counts = $this->dailyReleases($scope, $start, $end);
         if (count(array_filter($counts)) < 7) {
             $this->save([
                 'status' => 'insufficient_data',
@@ -293,7 +300,21 @@ class ReleaseForecast
 
     private function missing(): array
     {
-        return $this->state('insufficient_data', 'Configure 84 to 365 verified complete days for one stock scope, with recorded releases on at least seven days.');
+        $scope = array_intersect_key(config('forecast'), array_flip(['blood_type', 'component', 'location']));
+        if (count(array_filter($scope, fn ($value) => is_string($value) && filled($value))) !== 3) {
+            return $this->state('insufficient_data', 'Configure a blood type, component and storage location before reviewing recorded releases.');
+        }
+
+        $end = CarbonImmutable::today(self::ZONE)->subDay();
+        $start = $end->subDays(self::MAX_DAYS - 1);
+        $counts = $this->dailyReleases($scope, $start, $end);
+        $state = $this->state('insufficient_data', 'Verify 84 to 365 consecutive completed Philippine days with releases on at least seven distinct days.');
+
+        return [...$state, 'scope' => $scope, 'activity' => [
+            'from' => $start->toDateString(), 'through' => $end->toDateString(),
+            'units' => array_sum($counts), 'release_days' => count(array_filter($counts)),
+            'last_seven_days' => array_sum(array_slice($counts, -7)),
+        ]];
     }
 
     private function state(string $status, string $message): array

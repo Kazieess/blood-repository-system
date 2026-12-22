@@ -25,6 +25,23 @@ class ReleaseForecastTest extends TestCase
             ->assertOk()->assertJsonPath('data.status', 'insufficient_data')->assertJsonMissingPath('data.forecast');
     }
 
+    public function test_unverified_scope_shows_only_matching_completed_day_activity(): void
+    {
+        $today = CarbonImmutable::today('Asia/Manila');
+        $actor = $this->staff('Red Cross Administrator');
+        config(['forecast.blood_type' => 'O+', 'forecast.component' => 'Test component',
+            'forecast.location' => 'Test location', 'forecast.complete_from' => null, 'forecast.complete_through' => null]);
+        $this->event($actor, $today->subDay(), 'release');
+        $this->event($actor, $today->subDay()->addHour(), 'release');
+        $this->event($actor, $today->subDays(8), 'release');
+        $this->event($actor, $today, 'release');
+        $this->event($actor, $today->subDays(2), 'release', 'Another bank');
+        $this->actingAs($actor)->getJson('/api/v1/forecasts/releases')->assertOk()
+            ->assertJsonPath('data.activity.units', 3)->assertJsonPath('data.activity.release_days', 2)
+            ->assertJsonPath('data.activity.last_seven_days', 2)
+            ->assertJsonPath('data.status', 'insufficient_data')->assertJsonMissingPath('data.forecast')->assertDontSee('API-PRIVATE');
+    }
+
     public function test_offline_training_selects_weekday_pattern_and_exposes_only_current_aggregate_results(): void
     {
         $today = CarbonImmutable::parse('2026-12-02', 'Asia/Manila');
