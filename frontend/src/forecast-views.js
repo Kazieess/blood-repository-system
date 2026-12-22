@@ -12,7 +12,14 @@ export function releaseForecast({ data: response }) {
   const limits = notice('Advisory only. Recorded releases represent fulfilled usage, not unmet demand or confirmed transfusions. Forecasts do not authorize blood release, determine eligibility, or change public availability.');
   if (data.status !== 'ready') {
     const titles = { insufficient_data: 'More verified history is needed', stale: 'This forecast needs an update', unavailable: 'Forecast unavailable' };
-    return intro + limits + panel(`<h2>${titles[data.status]}</h2><p>${e(data.message || 'Ask the authorized data administrator to check the historical coverage and scheduled training run.')}</p><p>No current prediction is shown. Continue using the recorded inventory and stock alerts available to your account.</p>`);
+    const activity = data.activity;
+    const progress = activity && data.scope ? panel(`<h2>${e(data.scope.blood_type)} · ${e(data.scope.component)} · ${e(data.scope.location)}</h2>
+      <p>Recorded activity from ${e(activity.from)} through ${e(activity.through)} (PHT)</p>
+      <dl class="details-grid"><div><dt>Bags released in the last 7 completed days</dt><dd>${e(activity.last_seven_days)}</dd></div>
+      <div><dt>Bags released in the last 365 days</dt><dd>${e(activity.units)}</dd></div>
+      <div><dt>Days with releases</dt><dd>${e(activity.release_days)}</dd></div></dl>
+      <p>Days without entries may have missing records. Confirm recording coverage before training.</p>`) : '';
+    return intro + limits + progress + panel(`<h2>${titles[data.status]}</h2><p>${e(data.message || 'Ask the data administrator to check the historical coverage and training run.')}</p><p>No current prediction is shown. Continue using the recorded inventory and stock alerts available to your account.</p>`);
   }
   if (!Array.isArray(data.forecast) || data.forecast.length !== 7 || data.forecast.some(row => !Number.isFinite(row.units) || row.units < 0)) throw new Error('Invalid forecast values.');
   const scope = data.scope || {};

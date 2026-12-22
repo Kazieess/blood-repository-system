@@ -26,12 +26,12 @@ Paths below are relative to `/api/v1`. See [registered routes](../backend/routes
 | --- | --- |
 | Public | GET `/health`, `/public/availability`, `/auth/recovery` |
 | Account access | POST `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/forgot-password`, `/auth/reset-password`. GET `/me` |
-| Staff | GET/POST `/staff`, PATCH `/staff/{staff}` |
+| Staff | GET/POST `/staff`, PATCH `/staff/{staff}`, POST `/staff/{staff}/password` |
 | Donors | GET/POST `/donors`, POST `/donors/match`, GET/PATCH `/donors/{donor}` |
 | Assignments | GET `/assignments`, GET/PUT `/assignments/{donor}` |
 | Donations and links | GET/POST `/donors/{donor}/donations`, PATCH `/donors/{donor}/donations/{donation}`, GET `/donors/{donor}/units`, POST `/inventory/{unit}/source` |
 | Inventory | GET/POST `/inventory`, GET `/inventory/{unit}`, POST `/inventory/{unit}/transitions` |
-| Alerts | GET/POST `/stock-rules`, GET `/stock-alerts`, POST `/stock-alerts/reconcile`, POST `/stock-alerts/{alert}/acknowledge`, POST `/stock-alerts/{alert}/sms` ([manual local setup](HOSTING-EMAIL-SMS.md#4-textbee-for-a-local-student-project)) |
+| Alerts | GET/POST `/stock-rules`, DELETE `/stock-rules/{rule}`, GET `/stock-alerts`, POST `/stock-alerts/reconcile`, POST `/stock-alerts/{alert}/acknowledge`, POST `/stock-alerts/{alert}/sms` ([manual local setup](HOSTING-EMAIL-SMS.md#4-textbee-for-a-local-student-project)) |
 | Clinical | GET/POST `/clinical-catalog`. Private entry routes under `/donors/{donor}/clinical/{category}` cover list, create, correction, review and history. |
 | Reports | GET `/reports/{kind}`, POST `/reports/{kind}/export`. Supported kinds are `inventory`, `expiry`, and `donations` with their respective permissions. |
 | Forecast | GET `/forecasts/releases` |
@@ -52,6 +52,8 @@ Report pages include `meta.export_limit` (currently 5,000 groups). Compare it wi
 - `GET /api/v1/inventory/{unit}` includes `data.allowed_actions` for the signed-in staff member. An empty list means no stock transition is offered. Refresh after a conflict. Laravel checks the unit again under lock when saving.
 - Inventory and expiry reports accept `blood_type`. Donation reports and donation exports reject that filter with HTTP 422. Date ranges are inclusive Philippine dates. Apply changes before exporting. A CSV queries the current matching groups across pages, so concurrent changes can affect the results.
 - `GET /api/v1/public/availability` includes `checked_at` in UTC. Use the difference between `valid_until` and `checked_at`, deduct request time and remove counts at expiry. Only the available state may show stock or contact details. Older responses without the check time fall back to the device clock.
+- POST `/publications` accepts an optional `additional_banks` list. Each entry must contain a unique internal `location` and an approved `public_label`. Publish all selected banks together. The public response groups counts by approved label. `facility_contact.banks` includes labels with zero available bags. Optional phone and hours apply only to the first bank.
+- POST `/staff/{staff}/password` requires `users.manage`, a different active staff account, current record version, administrator password, matching new password fields and a reason. DELETE `/stock-rules/{rule}` requires the creating administrator, version and reason. Both actions are audited.
 
 ## Writes and errors
 
@@ -77,16 +79,18 @@ Display the safe message and `X-Request-ID` when available. Avoid logging creden
 
 ## Forecast contract
 
-`GET /api/v1/forecasts/releases` requires `reports.read`. It takes no input and returns a saved aggregate result. An authenticated and authorized account with no verified coverage receives HTTP 200:
+`GET /api/v1/forecasts/releases` requires `reports.read`. An authorized request without a configured inventory group receives HTTP 200 with the following body.
 
 ```json
 {
   "data": {
     "status": "insufficient_data",
-    "message": "Configure 84 to 365 verified complete days for one stock scope, with recorded releases on at least seven days."
+    "message": "Configure a blood type, component and storage location before reviewing recorded releases."
   }
 }
 ```
+
+For a configured group with insufficient verified history, the response includes `scope` and `activity`. The latter contains the 365-day window (`from`, `through`), `units`, distinct `release_days` and releases in the last seven completed days (`last_seven_days`). All dates use Philippine time.
 
 `stale` and `unavailable` also return a status and message without predictions. A `ready` result includes `scope` (blood type, component, location), `generated_at`, `cutoff_date`, coverage start, model name/version, evaluation dates, both MAEs, selected method, 28 observed daily counts in `history`, and seven `forecast` values. Each daily row includes `date` and `units`. The [forecast guide](ML-GUIDE.md) explains verified data preparation and the offline training command.
 

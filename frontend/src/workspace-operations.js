@@ -280,9 +280,27 @@ export class WorkspaceOperations {
       }
       return;
     }
+    if (op === 'bank-add' && this.formState?.kind === 'publication') {
+      const list = trigger.previousElementSibling;
+      const index = this.formState.nextBank++;
+      const choices = state.data.locations.map(value => [value, value]);
+      const number = index + 2;
+      list.insertAdjacentHTML('beforeend', '<fieldset class="form-grid"><legend>Additional blood bank</legend>'
+        + view.select('location_' + index, 'Storage location ' + number, [['', 'Choose a location'], ...choices], '', 'required')
+        + view.input('public_label_' + index, 'Approved public name ' + number, '', 'text', 'required minlength="2" maxlength="100"')
+        + view.action('Remove bank', 'bank-remove') + '</fieldset>');
+      list.lastElementChild.querySelector('select').focus();
+      return;
+    }
+    if (op === 'bank-remove') {
+      trigger.closest('fieldset').remove();
+      this.context.dialog.querySelector('[data-op="bank-add"]').focus();
+      return;
+    }
     if (op === 'publication-new') {
       if (!state.data.locations.length) { this.context.toast('Register inventory before preparing a publication.'); return; }
-      this.open('Publish availability', view.select('location', 'Exact storage location', state.data.locations.map(value => [value, value])) + view.input('public_label', 'Approved public location label', '', 'text', 'required minlength="2" maxlength="100"') + view.input('public_phone', 'Public facility phone (optional)', '', 'tel', 'maxlength="32"') + view.input('public_hours', 'Public opening hours in Philippine time (optional)', '', 'text', 'maxlength="150"') + view.input('valid_minutes', 'Maximum validity (minutes)', '', 'number', 'required min="1" max="1440"') + view.checkbox('confirmed', 'I approve public disclosure of the facility label, any phone number and hours entered, component labels, and aggregate counts.', false, 'required') + view.reason(), { kind: 'publication', state }, trigger); return;
+      const extra = state.data.locations.length > 1 ? '<div class="full"></div>' + view.action('Add another blood bank', 'bank-add') : '';
+      this.open('Publish availability', view.select('location', 'Exact storage location', state.data.locations.map(value => [value, value])) + view.input('public_label', 'Approved public location label', '', 'text', 'required minlength="2" maxlength="100"') + view.input('public_phone', 'First bank phone (optional)', '', 'tel', 'maxlength="32"') + view.input('public_hours', 'First bank hours in Philippine time (optional)', '', 'text', 'maxlength="150"') + extra + view.input('valid_minutes', 'Maximum validity (minutes)', '', 'number', 'required min="1" max="1440"') + view.checkbox('confirmed', 'I approve public disclosure of all bank names, any phone number and hours entered, component labels, and aggregate counts.', false, 'required') + view.reason(), { kind: 'publication', state, nextBank: 0 }, trigger); return;
     }
     if (op === 'publication-withdraw') { this.open('Withdraw public snapshot', view.notice('Withdraw this publication from public view. Earlier publications stay hidden.') + view.reason(), { kind: 'withdraw', item, state }, trigger); return; }
     if (op === 'staff-reset') {
@@ -393,7 +411,15 @@ export class WorkspaceOperations {
     const values = Object.fromEntries(new FormData(form));
     const { kind, item, state } = this.formState;
     if (kind === 'staff-reset' || kind === 'rule-delete') return { ...values, version: item.version };
-    if (kind === 'publication') return { ...values, valid_minutes: Number(values.valid_minutes), confirmed: values.confirmed === 'on' };
+    if (kind === 'publication') {
+      const banks = [];
+      for (const key of Object.keys(values).filter(key => key.startsWith('location_'))) {
+        const label = key.replace('location_', 'public_label_');
+        banks.push({ location: values[key], public_label: values[label] });
+        delete values[key]; delete values[label];
+      }
+      return { ...values, ...(banks.length ? { additional_banks: banks } : {}), valid_minutes: Number(values.valid_minutes), confirmed: values.confirmed === 'on' };
+    }
     if (kind === 'staff') return { ...values, ...(item ? { active: values.active === 'on', version: item.version } : {}) };
     if (kind === 'donation') return { donated_on: values.donated_on, location: values.location, ...(item ? { status: values.status, version: item.version, reason: values.reason } : { reference: values.reference }) };
     if (kind === 'unit') return { ...values, collected_at: toInstant(values.collected_at), expires_at: toInstant(values.expires_at) };

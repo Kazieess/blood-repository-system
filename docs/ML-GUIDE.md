@@ -2,7 +2,7 @@
 
 Open **Release forecast** in the staff workspace. Red Cross Administrator and Report Viewer have `reports.read` access. The forecast estimates recorded releases over seven Philippine calendar days for one exact blood type, component, and storage location.
 
-The system currently has no approved historical dataset. Leave the forecast settings unset until the team validates the coverage. The screen reports insufficient data. Training and test fixtures stay outside ordinary web requests.
+Set the blood type, component and location for one existing inventory group. Leave the two coverage dates empty until the team verifies the history. With insufficient data, the staff page reports actual releases for the last seven completed Philippine days, plus totals and days with releases across the previous 365 completed days. These counts cannot establish whether the records are complete. Training fixtures remain isolated from normal requests.
 
 ## Prepare the history
 

@@ -1,11 +1,10 @@
-import { escapeHtml as e, icon } from './ui.js';
+import { escapeHtml as e } from './ui.js';
 import { timestamp } from './workspace-ui.js';
 
 function stockCard(row) {
   return `<li><header><span>Blood type</span><h3>${e(row.blood_type)}</h3></header><dl>
     <div><dt>Component</dt><dd>${e(row.component)}</dd></div>
-    <div><dt>Facility</dt><dd>${e(row.location)}</dd></div>
-    <div><dt>Published units</dt><dd>${e(row.units)}</dd></div>
+    <div><dt>Available bags</dt><dd>${e(row.units)}</dd></div>
   </dl></li>`;
 }
 
@@ -15,7 +14,7 @@ function facilityContact(contact) {
   const phone = /^\+?\d{7,15}$/.test(dial)
     ? `<div><dt>Facility phone</dt><dd><a class="text-link" href="tel:${dial}">${e(contact.phone)}</a></dd></div>` : '';
   const hours = contact.hours ? `<div><dt>Opening hours (PHT)</dt><dd>${e(contact.hours)}</dd></div>` : '';
-  return `<section class="facility-contact"><h2>${e(contact.label)}</h2><dl>${phone}${hours}</dl></section>`;
+  return `<section class="facility-contact"><dl>${phone}${hours}</dl></section>`;
 }
 
 export function publicationLifetime(result, elapsed = 0) {
@@ -25,24 +24,36 @@ export function publicationLifetime(result, elapsed = 0) {
   return Number.isFinite(remaining) && remaining > 0 ? remaining : 0;
 }
 
-export function availabilityView(result) {
+export function availabilityView(result, selected = '') {
   const current = publicationLifetime(result) > 0;
-  const stale = result.state === 'stale' || (result.state === 'available' && !current);
-  const error = result.state === 'error';
-  const title = error ? 'Unable to load the update' : stale ? 'This publication needs an update'
-    : !current ? 'Stock counts are not published yet' : result.data.length ? 'Published stock' : 'No units in this publication';
-  const details = error ? 'Check your connection, then try again to load the latest stock counts.'
-    : stale ? 'The previous update has expired. Contact the repository for current stock information.'
-    : current ? 'Counts reflect the time of publication. A listed unit cannot be reserved here.'
-    : 'The repository has no public stock update to show. Contact the facility directly if you need a count today.';
-  const published = result.published_at && (current || stale)
-    ? `<p class="stock-time">${icon('clock')} Last published ${e(timestamp(result.published_at))}</p>` : '';
-  return `<section class="stock-panel${current ? ' stock-panel-current' : ''}" aria-labelledby="publication-heading">
-      <div class="stock-message">
-        <span class="stock-symbol">${icon(error ? 'info' : current ? 'drop' : 'clock')}</span>
-        <h2 id="publication-heading">${title}</h2><p>${details}</p>${published}${current ? `<p class="publication-time">Valid until ${e(timestamp(result.valid_until))}</p>` : ''}
-        <button class="button secondary" id="refresh-availability">${error ? 'Try again' : 'Refresh availability'}</button>
-      </div>
-      ${current ? '' : '<img class="stock-art" src="/assets/images/repository-drop.png" width="960" height="640" alt="">'}
-    </section>${current ? facilityContact(result.facility_contact) : ''}${current && result.data.length ? '<ul class="availability-grid" aria-label="Published stock counts">' + result.data.map(stockCard).join('') + '</ul>' : ''}`;
+  const contact = current ? result.facility_contact : null;
+  const groups = new Map();
+  for (const label of contact?.banks ?? (contact?.label ? [contact.label] : [])) groups.set(label, []);
+  if (current) {
+    for (const row of result.data) {
+      if (!groups.has(row.location)) groups.set(row.location, []);
+      groups.get(row.location).push(row);
+    }
+  }
+  const labels = [...groups.keys()].sort((a, b) => a.localeCompare(b));
+  const choice = groups.has(selected) ? selected : '';
+  const filter = labels.length > 1 ? `<label class="field">Blood bank<select id="bank-filter"><option value="">All blood banks</option>${labels.map(name =>
+    `<option value="${e(name)}"${name === choice ? ' selected' : ''}>${e(name)}</option>`).join('')}</select></label>` : '';
+  const toolbar = `<div class="bank-toolbar">${filter}<button class="button secondary" id="refresh-availability">Refresh availability</button></div>`;
+  if (!current || !labels.length) {
+    const message = result.state === 'error' ? 'Could not check availability. Please try again.'
+      : ['stale', 'available'].includes(result.state) && !current ? 'Availability needs an update.'
+        : 'Current bank counts are not published.';
+    return toolbar + `<p role="status" class="bank-empty">${message}</p>`;
+  }
+  const banks = (choice ? [choice] : labels).map(name => {
+    const rows = groups.get(name);
+    const total = rows.reduce((sum, row) => sum + row.units, 0);
+    return `<section class="bank-result"><header><h2>${e(name)}</h2><strong>${e(total)} ${total === 1 ? 'bag' : 'bags'} available</strong></header>
+      ${rows.length ? '<ul class="availability-grid" aria-label="Available blood bags">' + rows.map(stockCard).join('') + '</ul>' : ''}
+      ${contact?.label === name ? facilityContact(contact) : ''}</section>`;
+  }).join('');
+  const checked = result.checked_at || result.published_at;
+  const note = checked ? `Checked ${e(timestamp(checked))} · ` : '';
+  return toolbar + `<div aria-live="polite">${banks}</div><p class="bank-note">${note}Counts do not reserve a bag or guarantee release.</p>`;
 }

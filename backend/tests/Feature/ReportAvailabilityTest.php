@@ -130,6 +130,29 @@ class ReportAvailabilityTest extends TestCase
         $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonPath('state', 'unavailable');
     }
 
+    public function test_banks_are_published_together_with_distinct_labels_and_counts_only(): void
+    {
+        $admin = $this->staff();
+        $this->signIn($admin);
+        $this->stock($admin);
+        $second = $this->stock($admin, 'available', 'Internal B');
+        $this->stock($admin, 'available', 'Internal B');
+        $this->stock($admin, 'quarantined', 'Internal B');
+        $this->stock($admin, 'pending', 'Internal C');
+        $this->stock($admin, 'available', 'Private D');
+        $body = ['location' => 'Fictional store', 'public_label' => 'Bank A', 'valid_minutes' => 10,
+            'additional_banks' => [['location' => 'Internal B', 'public_label' => 'Bank B'], ['location' => 'Internal C', 'public_label' => 'Bank C']],
+            'confirmed' => true, 'reason' => 'QA multi-bank'];
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $this->postJson('/api/v1/publications', [...$body, 'public_label' => 'bank b'], $key)->assertUnprocessable();
+        $this->postJson('/api/v1/publications', [...$body, 'location' => 'Internal B'], $key)->assertUnprocessable();
+        $this->postJson('/api/v1/publications', $body, $key)->assertCreated();
+        $result = $this->getJson('/api/v1/public/availability')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('facility_contact.banks', ['Bank A', 'Bank B', 'Bank C'])
+            ->assertDontSee($second->reference)->assertDontSee('Internal B')->assertDontSee('Private D');
+        $this->assertEquals(['Bank A' => 1, 'Bank B' => 2], array_column($result->json('data'), 'units', 'location'));
+    }
+
     public function test_history_uses_server_time_and_never_reactivates_an_older_publication(): void
     {
         $admin = $this->staff();

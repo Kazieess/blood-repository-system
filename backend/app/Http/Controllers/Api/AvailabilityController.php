@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AvailabilityController extends Controller
 {
@@ -58,6 +59,10 @@ class AvailabilityController extends Controller
         $input = $request->validate([
             'location' => ['required', 'string', 'max:100'],
             'public_label' => ['required', 'string', 'min:2', 'max:100'],
+            'additional_banks' => ['sometimes', 'array', 'list'],
+            'additional_banks.*' => ['array:location,public_label'],
+            'additional_banks.*.location' => ['required', 'string', 'max:100'],
+            'additional_banks.*.public_label' => ['required', 'string', 'min:2', 'max:100'],
             'public_phone' => ['nullable', 'string', 'max:32', 'regex:/^\+?(?=(?:\D*\d){7,15}\D*$)[0-9() -]+$/D'],
             'public_hours' => ['nullable', 'string', 'max:150'],
             'valid_minutes' => ['required', 'integer', 'between:1,1440'],
@@ -81,23 +86,37 @@ class AvailabilityController extends Controller
 
                     return $record;
                 }
-                abort_unless(BloodUnit::where('location', $input['location'])->exists(), 422);
-                $query = BloodUnit::available()->where('location', $input['location']);
-                $units = $query->orderBy('id')->lockForUpdate()->get(['id', 'blood_type', 'component', 'expires_at']);
-                $rows = $units->groupBy(fn ($unit) => json_encode([$unit->blood_type, $unit->component]))->map(fn ($group) => (object) ['blood_type' => $group->first()->blood_type, 'component' => $group->first()->component, 'units' => $group->count()])->values();
+                $banks = collect([['location' => $input['location'], 'public_label' => $input['public_label']], ...($input['additional_banks'] ?? [])]);
+                foreach (['location', 'public_label'] as $field) {
+                    if ($banks->duplicatesStrict(fn ($bank) => mb_strtolower($bank[$field]))->isNotEmpty()) {
+                        throw ValidationException::withMessages(['public_label' => ['Use a unique storage location and public name for each bank.']]);
+                    }
+                }
+                $labels = $banks->pluck('public_label', 'location');
+                $locations = $banks->pluck('location');
+                $known = BloodUnit::whereIn('location', $locations)->distinct()->pluck('location');
+                abort_unless($locations->every(fn ($name) => $known->containsStrict($name)), 422);
+                $units = BloodUnit::available()->whereIn('location', $locations)
+                    ->orderBy('id')->lockForUpdate()->get(['id', 'blood_type', 'component', 'location', 'expires_at']);
+                $rows = $units->filter(fn ($unit) => $labels->has($unit->location))
+                    ->groupBy(fn ($unit) => json_encode([$unit->location, $unit->blood_type, $unit->component], JSON_THROW_ON_ERROR))
+                    ->map(function ($group) use ($labels): array {
+                        $unit = $group->first();
+
+                        return ['blood_type' => $unit->blood_type, 'component' => $unit->component, 'location' => $labels->get($unit->location), 'units' => $group->count()];
+                    })->values()->all();
                 $expiry = $units->min('expires_at');
                 $until = now()->addMinutes($input['valid_minutes']);
                 if ($expiry && $until->gt($expiry)) {
                     $until = Carbon::parse($expiry);
                 }
-                $record = new AvailabilitySnapshot(['request_hash' => $hash, 'payload' => $rows->map(fn ($row) => ['blood_type' => $row->blood_type, 'component' => $row->component, 'location' => $input['public_label'], 'units' => (int) $row->units])->all(), 'published_by' => $request->user()->id, 'published_at' => now(), 'valid_until' => $until]);
-                if (isset($input['public_phone']) || isset($input['public_hours'])) {
-                    $record->facility_contact = [
-                        'label' => $input['public_label'],
-                        'phone' => $input['public_phone'] ?? null,
-                        'hours' => $input['public_hours'] ?? null,
-                    ];
-                }
+                $record = new AvailabilitySnapshot(['request_hash' => $hash, 'payload' => $rows, 'published_by' => $request->user()->id, 'published_at' => now(), 'valid_until' => $until]);
+                $record->facility_contact = [
+                    'label' => $input['public_label'],
+                    'phone' => $input['public_phone'] ?? null,
+                    'hours' => $input['public_hours'] ?? null,
+                    'banks' => $banks->pluck('public_label')->all(),
+                ];
                 $record->id = $key;
                 $record->save();
                 AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'availability.published', 'subject_id' => $key, 'reason' => $input['reason'], 'changed_fields' => ['aggregate_snapshot'], 'request_id' => $request->attributes->get('request_id')]);
