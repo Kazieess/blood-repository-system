@@ -170,6 +170,28 @@ class InventoryAlertTest extends TestCase
         $this->getJson('/api/v1/stock-alerts')->assertOk()->assertJsonPath('data.0.condition', 'out_of_stock');
     }
 
+    public function test_only_creator_can_archive_rule_and_reuse_scope_without_reviving_old_alerts(): void
+    {
+        $creator = $this->staff();
+        $this->signIn($creator);
+        $body = ['version' => 0, 'blood_type' => 'O+', 'component' => 'QA component', 'location' => 'QA store', 'threshold' => 1, 'recipient_ids' => [$creator->id], 'active' => true, 'reason' => 'QA scope'];
+        $id = $this->postJson('/api/v1/stock-rules', $body)->assertOk()->json('data.id');
+        $path = '/api/v1/stock-rules/'.$id;
+        $input = ['reason' => 'End of test', 'version' => 1];
+        $this->signIn($this->staff());
+        $this->getJson('/api/v1/stock-rules')->assertJsonPath('data.0.can_delete', false);
+        $this->deleteJson($path, $input)->assertForbidden();
+        $this->signIn($creator);
+        $this->deleteJson($path, [...$input, 'version' => 2])->assertConflict();
+        $this->deleteJson($path, $input)->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertSoftDeleted('stock_rules', ['id' => $id]);
+        $this->assertDatabaseHas('stock_alerts', ['stock_rule_id' => $id, 'open' => false]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'stock.rule.deleted', 'actor_id' => $creator->id]);
+        $this->getJson('/api/v1/stock-rules')->assertJsonPath('meta.total', 0);
+        $this->postJson('/api/v1/stock-rules', $body)->assertOk();
+        $this->getJson('/api/v1/stock-alerts')->assertJsonPath('meta.total', 1);
+    }
+
     public function test_rule_update_database_errors_are_not_mislabeled_as_duplicate_scope(): void
     {
         $admin = $this->staff();

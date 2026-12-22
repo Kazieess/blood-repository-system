@@ -14,6 +14,22 @@ let registryQuery = '';
 let sessionVersion = 0;
 let sessionChannel;
 let loadedAudit = []; let toastTimer; let renderedHash = ''; let loginBusy = false;
+const trail = [];
+function updateBackLink(section) {
+  const link = document.querySelector('#workspace-back');
+  if (!user || ['login', 'access'].includes(section)) {
+    trail.length = 0;
+    link.hidden = true;
+    link.removeAttribute('href');
+    return;
+  }
+  const current = location.hash || '#/overview';
+  if (trail.at(-2) === current) trail.pop();
+  else if (trail.at(-1) !== current) trail.push(current);
+  if (trail.length > 80) trail.shift();
+  link.hidden = trail.length < 2 && section === 'overview';
+  link.href = trail.at(-2) || '#/overview';
+}
 const sectionLabels = { overview: 'Overview', donors: 'Donor registry', audit: 'Audit trail', guide: 'Workspace guide', ...operationLabels };
 const allowed = permission => view.has(user, permission);
 const operations = new WorkspaceOperations({ user: () => user, dialog, toast, navigate, refresh: () => render(), expired: () => clearSession('Your session ended. Sign in again to continue.'), remember: trigger => { lastTrigger = trigger; } });
@@ -54,6 +70,7 @@ function updatePicker(section) {
 }
 function updateShell(section) {
   document.body.classList.toggle('public-view', !user);
+  updateBackLink(section);
   document.querySelector('#account-label').textContent = user?.name ?? 'Account';
   document.querySelector('#account-initials').textContent = initials(user?.name ?? 'Staff account');
   document.querySelector('#workspace-title').textContent = sectionLabels[section] ?? 'Workspace';
@@ -288,7 +305,8 @@ async function submitLogin(form) {
     sessionChannel?.postMessage('signed-in');
     const target = route(); if (!location.hash || target.section === 'login' || target.section === 'access') navigate('overview'); else await render();
   } catch (error) {
-    region.textContent = errorText(error); editor.showFieldErrors(form, error.errors ?? {});
+    if (error.status === 422 || error.status === 401) region.textContent = 'Wrong email address or password.';
+    else region.textContent = errorText(error);
     form.elements.namedItem('password').value = ''; region.tabIndex = -1; region.focus();
   } finally { if (version === sessionVersion) loginBusy = false; button.disabled = false; button.removeAttribute('aria-busy'); }
 }

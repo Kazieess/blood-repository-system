@@ -23,6 +23,7 @@ class StockAlertController extends Controller
     {
         abort_unless($request->user()->hasPermission('alerts.manage'), 403);
         $rules = StockRule::orderBy('id')->paginate(10);
+        $rules->each(fn (StockRule $rule) => $rule->can_delete = $rule->created_by === $request->user()->id);
 
         return response()->json(['data' => $rules->items(), 'meta' => ['total' => $rules->total(), 'current_page' => $rules->currentPage(), 'last_page' => $rules->lastPage()], 'staff' => User::where('active', true)->whereHas('role', fn ($q) => $q->whereIn('name', ['Red Cross Administrator', 'Red Cross Personnel']))->get(['id', 'name'])]);
     }
@@ -45,7 +46,7 @@ class StockAlertController extends Controller
                     $record->refresh();
                 } else {
                     abort_unless((int) $input['version'] === 0, 409);
-                    $record = StockRule::create([...$fields, 'version' => 1]);
+                    $record = StockRule::create([...$fields, 'version' => 1, 'created_by' => $request->user()->id]);
                 }
                 AuditLog::create(['actor_id' => $request->user()->id, 'action' => 'stock.rule.saved', 'subject_id' => (string) $record->id, 'reason' => $input['reason'], 'changed_fields' => ['stock_rule', 'recipients'], 'request_id' => $request->attributes->get('request_id')]);
                 $evaluator->evaluate();
@@ -60,6 +61,27 @@ class StockAlertController extends Controller
         }
 
         return response()->json(['data' => $record]);
+    }
+
+    public function destroy(Request $request, int $rule, StockEvaluator $evaluator): JsonResponse
+    {
+        abort_unless($request->user()->hasPermission('alerts.manage'), 403);
+        $input = $request->validate(['version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        DB::transaction(function () use ($request, $rule, $input, $evaluator): void {
+            $actor = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            abort_unless($actor->active && $actor->session_version === (int) $request->session()->get('account_session_version', 1), 401);
+            abort_unless($actor->hasPermission('alerts.manage'), 403);
+            $record = StockRule::whereKey($rule)->lockForUpdate()->firstOrFail();
+            abort_unless($record->created_by === $actor->id, 403);
+            abort_unless($record->version === (int) $input['version'], 409);
+            $record->update(['active' => false, 'version' => $record->version + 1, 'archive_key' => $record->id]);
+            $evaluator->evaluate($rule);
+            $record->delete();
+            AuditLog::create(['actor_id' => $actor->id, 'action' => 'stock.rule.deleted', 'subject_id' => (string) $rule,
+                'reason' => $input['reason'], 'changed_fields' => ['active', 'deleted_at'], 'request_id' => $request->attributes->get('request_id')]);
+        });
+
+        return response()->json(['data' => ['id' => $rule, 'deleted' => true]]);
     }
 
     public function index(Request $request, TextBee $gateway): JsonResponse

@@ -17,6 +17,7 @@ test('connected management reviews publications and accounts without exposing pa
   if(route==='/api/v1/me')return reply({data:user});
   if(method!=='GET')writes.push({route,body,key:options.headers['Idempotency-Key']});
   if(route==='/api/v1/staff'){if(method==='POST'){users.push({...body,id:2,version:1,active:true});return reply({data:users[0]},201)}return reply({...collection(users),roles:['Red Cross Personnel','System Administrator']})}
+  if(route==='/api/v1/staff/2/password')return reply({data:{id:2,version:2,password_updated:true}});
   if(route==='/api/v1/publications'){if(method==='POST'){publications.push({id:'snapshot',state:'available',payload:[],published_at:new Date().toISOString(),valid_until:new Date(Date.now()+60000).toISOString()});return reply({data:publications[0]},201)}return reply({data:publications,locations:['QA Store']})}
   if(route.endsWith('/withdraw')){publications[0].state='withdrawn';publications[0].withdrawn_at=new Date().toISOString();return reply({message:'Withdrawn'})}
   if(route==='/api/v1/reports/inventory')return reply({...collection([{blood_type:'O+',component:'QA Component',location:'QA Store',stock_state:'available',units:3}]),scope:'Inventory aggregates',generated_at:new Date().toISOString()});
@@ -36,6 +37,15 @@ test('connected management reviews publications and accounts without exposing pa
  fill('password_confirmation','Fictional-Password9!');
  await submit();assert.equal(writes.length,0);assert.ok(!document.querySelector('.ops-review').textContent.includes('Fictional-Password9!'));assert.ok(!document.querySelector('.ops-review').textContent.includes('Administrator9!'));
  await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(users.length,1);assert.equal(document.querySelector('#record-dialog').innerHTML,'');
+ await wait(()=>document.querySelector('[data-op="staff-reset"]'));
+ click('[data-op="staff-reset"]');
+ fill('password','Fictional-Second9!'); fill('password_confirmation','Fictional-Second9!');
+ fill('current_password','Administrator9!'); fill('reason','Verified test recovery');
+ await submit();
+ assert.doesNotMatch(document.querySelector('.ops-review').textContent,/Fictional-Second|Administrator9/);
+ await submit(); await wait(()=>!document.querySelector('#record-dialog').open);
+ assert.equal(writes.at(-1).route,'/api/v1/staff/2/password');
+ assert.equal(writes.at(-1).body.version,1);
  browser.location.hash='#/publications';await wait(()=>document.querySelector('[data-op="publication-new"]'));
  click('[data-op="publication-new"]');fill('public_label','QA Public Center');fill('valid_minutes','20');fill('public_hours','Mon-Fri 09:00-16:00');fill('reason','Fictional publication');document.querySelector('[name="confirmed"]').checked=true;
  await submit();assert.equal(publications.length,0);assert.match(document.querySelector('.ops-review').textContent,/Mon-Fri/);await submit();await wait(()=>!document.querySelector('#record-dialog').open);assert.equal(publications.length,1);assert.equal(writes.at(-1).body.confirmed,true);
